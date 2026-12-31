@@ -1,0 +1,120 @@
+"""Read a receipt with the AI and store the result."""
+
+import hashlib
+import logging
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.jobs import JobRunner, handler
+from app.models import AiCall, Category, Job, Line, Receipt
+from app.models.receipt import AI, CONFIRMED, DRAFT, PROCESSING, READING, READY, REVIEW, SPREAD
+from app.pipeline import extract
+from app.services import known, receipts
+
+log = logging.getLogger("app.reading")
+
+READ = "read_receipt"
+
+
+def pages_key(r: Receipt) -> str:
+    """Changes when a page is added, removed, moved, turned or straightened differently."""
+    return hashlib.sha256("|".join(f"{p.id}:{p.rev}" for p in r.pages).encode()).hexdigest()
+
+
+def cost(db: Session, r: Receipt) -> float:
+    """USD, all readings of this receipt so far."""
+    return db.scalar(select(func.sum(AiCall.cost)).where(AiCall.receipt_id == r.id)) or 0.0
+
+
+def start(db: Session, settings, jobs: JobRunner, r: Receipt) -> None:
+    receipts.not_reading(r)
+    if r.status == CONFIRMED:
+        raise receipts.ReceiptError("This receipt is confirmed. Press Edit before reading it again.")
+    if not settings.ai_api_key:
+        raise receipts.ReceiptError("No AI key yet: set APP_AI_API_KEY in .env and restart the app.")
+    if not r.pages:
+        raise receipts.ReceiptError("Add a photo first.")
+    if any(p.status == PROCESSING for p in r.pages):
+        raise receipts.ReceiptError("The photos are still being straightened. Please try again in a moment.")
+    if any(p.status != READY for p in r.pages):
+        raise receipts.ReceiptError("Remove the page that failed first.")
+    r.status, r.read_error = READING, None
+    db.commit()
+    jobs.enqueue(db, READ, r.id)
+
+
+@handler(READ)
+def run(db: Session, job: Job, ctx) -> None:
+    r = db.get(Receipt, job.target)
+    if r is None:
+        return
+    try:
+        cats = list(db.scalars(select(Category).where(Category.active).order_by(Category.position)))
+        key, n = pages_key(r), len(r.pages)
+        images = [receipts.image_path(ctx.settings, p, "page").read_bytes() for p in r.pages]
+        cat_ids = [c.id for c in cats]
+        prompt = extract.build_prompt([(c.name, c.hint) for c in cats], known.examples(db, cat_ids), known.own_tax_ids(db))
+        db.commit()  # nothing stays open in the database during the call
+        s = ctx.settings
+        res = ctx.runner.ai.ask(prompt, images)
+        got = None if res.error else extract.clean(res.parsed, cat_ids, n)
+        tries = [res]
+        if got and not extract.adds_up(got) and s.ai_effort_retry != s.ai_effort:
+            res = ctx.runner.ai.ask(prompt, images, s.ai_effort_retry)
+            tries.append(res)
+            again = None if res.error else extract.clean(res.parsed, cat_ids, n)
+            if again and (extract.adds_up(again) or len(again.items) > len(got.items)):
+                got = again
+        db.expire_all()
+        r = db.scalar(select(Receipt).where(Receipt.id == job.target))
+        if r is None:
+            return  # deleted in the meantime
+        for t in tries:
+            db.add(AiCall(receipt_id=r.id, model=s.ai_model, prompt_version=extract.PROMPT_VERSION,
+                          response_raw=t.raw, error=t.error, attempts=t.attempts, seconds=t.seconds,
+                          tokens_in=t.usage.get("prompt_tokens"), tokens_out=t.usage.get("completion_tokens"),
+                          cost=t.usage.get("cost")))
+        if got is None:
+            _failed(r, res.error)
+        else:
+            store(db, r, got, key)
+        db.commit()
+    except Exception:
+        log.exception("reading %s", job.target)
+        db.rollback()
+        if r := db.scalar(select(Receipt).where(Receipt.id == job.target)):
+            _failed(r, "Something went wrong while reading. Please try again.")
+            db.commit()
+
+
+def _failed(r: Receipt, message: str) -> None:
+    """Back to where it was; an earlier reading stays."""
+    r.status, r.read_error = (REVIEW if r.read_pages else DRAFT), message
+
+
+def store(db: Session, r: Receipt, x: extract.Reading, key: str) -> None:
+    """Replace the receipt's fields and lines by what was read, then by what is already known."""
+    for name in ("vendor", "tax_id", "doc_no", "doc_type", "date", "date_printed", "discount", "vat", "vat_mode",
+                 "total", "confidence", "note"):
+        setattr(r, name, getattr(x, name))
+    r.lines.clear()
+    for i, it in enumerate(x.items):
+        r.last_line += 1
+        r.lines.append(Line(number=r.last_line, position=i, description_read=it.description, source=AI, **vars(it)))
+    r.vendor_read, r.vendor_id = r.vendor, None
+    r.discount_mode, r.vat_apply = (SPREAD if len(x.items) == 1 else None), SPREAD
+    r.discount_category_id = r.vat_category_id = None
+    if r.tax_id in known.own_tax_ids(db):
+        r.tax_id = None
+    known.recognise(db, r)
+    r.status, r.read_error, r.read_pages = REVIEW, None, key
+
+
+def by_hand(db: Session, r: Receipt) -> None:
+    """Start with an empty form instead of the AI."""
+    receipts.not_reading(r)
+    if r.status == DRAFT:
+        store(db, r, extract.Reading(), pages_key(r))
+        db.commit()
+

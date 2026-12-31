@@ -1,0 +1,7 @@
+{% set busy = job and job.status in ("queued", "running") %}
+<div id="sheet-test" {% if busy %}hx-get="/settings/sheet-test" hx-trigger="load delay:1s" hx-swap="outerHTML"{% endif %}>
+  <button class="primary" hx-post="/settings/sheet-test" hx-target="#sheet-test" hx-swap="outerHTML" {% if busy %}disabled{% endif %}>{{ "Writing…" if busy else "Write test row" }}</button>
+  {% if job and not busy %}
+  <p class="flash {{ 'ok' if job.status == 'done' else 'error' }}" role="status">{{ job.message or job.status }}</p>
+  {% endif %}
+</div>

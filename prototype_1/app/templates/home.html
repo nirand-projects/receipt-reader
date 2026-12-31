@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Receipts{% endblock %}
+{% block content %}
+{% macro options(all, chosen) %}{% for v, l in all %}<option value="{{ v }}" {% if v == chosen %}selected{% endif %}>{{ l }}</option>{% endfor %}{% endmacro %}
+{% if o.any %}
+{# one form for both cards: the fields name it with form="filter" #}
+<form id="filter" method="get" action="/" hidden></form>
+<section class="card" id="total">
+  <div class="two">
+    <label>Period <select name="period" form="filter" onchange="this.form.submit()">{{ options(periods, o.period.choice) }}</select></label>
+    <label>Vendor <select name="vendor" form="filter" onchange="this.form.submit()"><option value="">All vendors</option>{% for v in o.vendors %}<option {% if v == o.vendor %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  </div>
+  {% if o.period.choice == "custom" %}
+  <div class="range">
+    <label>From <input type="month" name="from" form="filter" value="{{ o.period.start }}" placeholder="2026-01"></label>
+    <label>To <input type="month" name="to" form="filter" value="{{ o.period.end }}" placeholder="2026-04"></label>
+    <button form="filter">Show</button>
+  </div>
+  {% endif %}
+  <h2 class="muted">Total expense</h2>
+  <p class="big num">฿{{ o.total | baht }}</p>
+  <small>{{ o.period.text }}{% if o.vendor %} · {{ o.vendor }}{% endif %} · {{ o.confirmed | length }} receipt{{ "" if o.confirmed | length == 1 else "s" }}</small>
+  {% if o.by_month | length > 1 %}
+  <dl class="sums months">{% for m, sum in o.by_month %}<dt>{{ month_text(m) }}</dt><dd class="num">{{ sum | baht }}</dd>{% endfor %}</dl>
+  {% endif %}
+  {% if o.open %}<p class="flash warn">{{ o.open }} receipt{{ " is" if o.open == 1 else "s are" }} not confirmed yet, and not counted.</p>{% endif %}
+  {% if o.confirmed %}
+  <details class="fold more export">
+    <summary>Export</summary>
+    <p class="muted">The {{ o.confirmed | length }} confirmed receipt{{ "" if o.confirmed | length == 1 else "s" }} of {{ o.period.text }}{% if o.vendor %} from {{ o.vendor }}{% endif %}.</p>
+    <div class="tools"><a class="button" href="/export.csv?{{ export }}">CSV for Excel</a><a class="button" href="/export.pdf?{{ export }}">One PDF</a></div>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+<section class="card">
+  <h2>New receipt</h2>
+  <p class="muted">For a receipt with several pages, choose them all, or add the others afterwards.</p>
+  {% set url = "/receipts" %}{% include "_upload.html" %}
+</section>
+{% if o.any %}
+<div class="filter" id="list">
+  <input type="search" name="q" form="filter" value="{{ q }}" placeholder="Search vendor, item, number" aria-label="Search" onkeydown="if (event.key === 'Enter') this.form.action = '/#list'">
+  <select name="status" form="filter" aria-label="Status" onchange="this.form.action = '/#list'; this.form.submit()">{{ options(statuses, status) }}</select>
+  <select name="sort" form="filter" aria-label="Order" onchange="this.form.action = '/#list'; this.form.submit()">{{ options(sorts, sort) }}</select>
+</div>
+{% if o.open_elsewhere and status in ("", "open") %}<a href="/?period=all&amp;status=open">{{ o.open_elsewhere }} more not confirmed, outside this selection</a>{% endif %}
+{% endif %}
+<ul class="list">
+  {% for r in receipts %}
+  {% set first = r.pages[0] if r.pages else None %}
+  <li><a class="card row receipt" href="/receipts/{{ r.id }}">
+    <span class="thumb">{% if first and first.status == "ready" %}<img src="/pages/{{ first.id }}/page.jpg?v={{ first.rev }}" alt="" loading="lazy">{% endif %}</span>
+    <span class="grow">
+      <span class="item"><b>{{ r.vendor or r.ref }}</b>{% if r.total is not none %}<b class="num">{{ r.total | baht }}</b>{% endif %}</span>
+      {% if r.vendor or r.date %}<small>{{ r.ref }}{% if r.date %} · {{ r.date.strftime("%d %b %Y") }}{% endif %}</small>{% endif %}
+      <small>Added {{ r.created_at | local }} · {{ r.pages | length }} page{{ "" if r.pages | length == 1 else "s" }}</small>
+      {% if r.pages | selectattr("needs_check") | list %}<span class="tag warn">Check outline</span>{% endif %}
+      {% if r.status == "reading" %}<span class="tag">Reading…</span>{% elif r.read_error %}<span class="tag bad">Reading failed</span>{% elif r.status == "draft" %}<span class="tag">Not read yet</span>{% elif r.status == "review" %}<span class="tag warn">To review</span>{% else %}<span class="tag ok">Confirmed</span>{% set s = states.get(r.id) %}{% if s == ("sent", "sent") %} <span class="tag ok">Sent</span>{% elif s %}{% for state, name in [(s[0], "sheet"), (s[1], "Drive")] %}{% if state == "changed" %} <span class="tag warn">Changed since sent to {{ name }}</span>{% elif state == "failed" %} <span class="tag bad">Sending to {{ name }} failed</span>{% elif state == "sending" %} <span class="tag">Sending to {{ name }}…</span>{% elif state != "sent" %} <span class="tag">Not in {{ name }}</span>{% endif %}{% endfor %}{% endif %}{% if not r.proofs %} <span class="tag">No proof of payment</span>{% endif %}{% endif %}
+    </span></a></li>
+  {% else %}
+  <li class="empty muted">{% if o.any %}Nothing found. <a href="/?period=all">Show all</a>{% else %}No receipts yet.{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ static('upload.js') }}"></script>{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Categories{% endblock %}
+{% macro fields(c=None) %}
+<label>Name <input name="name" value="{{ c.name if c else '' }}" maxlength="100" required autocomplete="off"></label>
+<label>Hint for the AI (optional)
+  <textarea name="hint" rows="2" maxlength="500" placeholder="e.g. eggs, mayonnaise, cheese">{{ c.hint if c else '' }}</textarea></label>
+{% endmacro %}
+{% block content %}
+<details class="card add">
+  <summary>+ Add category</summary>
+  <form method="post" action="/categories">{{ fields() }}<button class="primary">Add</button></form>
+</details>
+
+<ul class="list">
+  {% for c in active %}
+  <li class="card">
+    <div class="row">
+      <form method="post" action="/categories/{{ c.id }}/move" class="move">
+        <button name="step" value="-1" aria-label="Move {{ c.name }} up" {% if loop.first %}disabled{% endif %}>↑</button>
+        <button name="step" value="1" aria-label="Move {{ c.name }} down" {% if loop.last %}disabled{% endif %}>↓</button>
+      </form>
+      <details>
+        <summary><span><b>{{ c.name }}</b>{% if c.hint %}<small>{{ c.hint }}</small>{% endif %}</span><span class="edit">Edit</span></summary>
+        <form method="post" action="/categories/{{ c.id }}">{{ fields(c) }}<button class="primary">Save</button></form>
+        <form method="post" action="/categories/{{ c.id }}/active"><button name="on" value="false">Switch off</button></form>
+      </details>
+    </div>
+  </li>
+  {% else %}
+  <li class="empty">No active categories. Add one above.</li>
+  {% endfor %}
+</ul>
+
+{% if off %}
+<h2>Switched off</h2>
+<p class="muted">Not offered for new receipts. Old receipts keep them.</p>
+<ul class="list">
+  {% for c in off %}
+  <li class="card row"><span class="grow">{{ c.name }}</span>
+    <form method="post" action="/categories/{{ c.id }}/active"><button name="on" value="true">Switch on</button></form></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

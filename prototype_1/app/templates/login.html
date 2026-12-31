@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Receipt reader{% endblock %}
+{% block nav %}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Sign in</h2>
+  {% if no_account %}
+  <p>There is no account yet. Create it on the computer where the app runs, in the folder <code>prototype_1</code>:</p>
+  <p><code>uv run python -m app.account create</code></p>
+  <p>Then <a href="/login">load this page again</a>.</p>
+  {% else %}
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/login">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>Username <input name="username" value="{{ username or '' }}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required {% if not error %}autofocus{% endif %}></label>
+    <label>Password <input type="password" name="password" autocomplete="current-password" required {% if error %}autofocus{% endif %}></label>
+    <button class="primary">Sign in</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

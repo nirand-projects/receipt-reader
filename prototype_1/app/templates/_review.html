@@ -1,0 +1,79 @@
+{% macro money(v) %}{{ "" if v is none else "%.2f" | format(v / 100) }}{% endmacro %}
+{% macro cats(name, current) %}<select name="{{ name }}" aria-label="Category"><option value="">Choose a category…</option>{% for c in categories if c.active or c.id == current %}<option value="{{ c.id }}" {% if c.id == current %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>{% endmacro %}
+{% macro choice(name, current, value, label) %}<label class="pick"><input type="radio" name="{{ name }}" value="{{ value }}" {% if current == value %}checked{% endif %}>{{ label }}</label>{% endmacro %}
+
+<details class="viewer" open>
+  <summary><b>Photo</b><small>Tap to zoom</small></summary>
+  <div class="scroll">{% for p in r.pages if p.status == "ready" %}<img src="/pages/{{ p.id }}/page.jpg?v={{ p.rev }}" alt="Page {{ loop.index }}">{% endfor %}</div>
+</details>
+
+<form id="review" method="post" action="/receipts/{{ r.id }}/edit" autocomplete="off"
+      hx-post="/receipts/{{ r.id }}/edit" hx-trigger="change" hx-target="#summary" hx-swap="outerHTML" hx-sync="this:queue last">
+  <button hidden></button>{# what the Enter key presses: just save #}
+  <section class="card fields">
+    <label>Vendor<input name="vendor" value="{{ r.vendor or '' }}" maxlength="200" list="vendors"></label>
+    <datalist id="vendors">{% for v in vendors %}<option value="{{ v.name }}">{% endfor %}</datalist>
+    <div class="state">{% if r.vendor_id %}<span class="tag ok">Known vendor</span>{% elif maybe %}
+      <button class="suggest" formaction="/receipts/{{ r.id }}/do/vendor" name="arg" value="{{ maybe.id }}">Is it {{ maybe.name }}? Tap to use it</button>
+      {% elif r.vendor %}<span class="tag">New vendor</span>{% endif %}</div>
+    <div class="two">
+      <label>Date<input type="date" name="date" value="{{ r.date.isoformat() if r.date else '' }}">{% if r.date_printed %}<small>Printed: {{ r.date_printed }}</small>{% endif %}</label>
+      <label>Total<input name="total" value="{{ money(r.total) }}" inputmode="decimal" class="num"></label>
+    </div>
+    <details class="fold"><summary><span>More: number, tax ID, note</span><span class="edit">Show</span></summary>
+      <div class="fields">
+        <label>Document number<input name="doc_no" value="{{ r.doc_no or '' }}" maxlength="100"></label>
+        <label>Vendor's tax ID<input name="tax_id" value="{{ r.tax_id or '' }}" inputmode="numeric" maxlength="20"></label>
+        <label>Note<textarea name="note" rows="3">{{ r.note or "" }}</textarea></label>
+      </div>
+    </details>
+  </section>
+
+  <h2 id="items">Items</h2>
+  {% for x in r.lines %}
+  {% set k = "l-" ~ x.id ~ "-" %}
+  <section class="card line fields" {% if loop.last %}id="last-line"{% endif %}>
+    <div class="head">
+      <label class="grow"><span class="sr">Item</span><textarea name="{{ k }}description" rows="1" maxlength="500" placeholder="Item name">{{ x.description }}</textarea></label>
+      <label class="amount"><span class="sr">Amount</span><input name="{{ k }}net" value="{{ money(x.net) }}" inputmode="decimal" class="num" placeholder="0.00"></label>
+    </div>
+    {{ cats(k ~ "category", x.category_id) }}
+    {% set oob = false %}{% include "_line_state.html" %}
+    <label class="pick for-discount"><input type="checkbox" name="{{ k }}takes_discount" {% if x.takes_discount %}checked{% endif %}>Gets the discount</label>
+    <label class="pick for-vat"><input type="checkbox" name="{{ k }}takes_vat" {% if x.takes_vat %}checked{% endif %}>Gets the VAT</label>
+    <details class="fold"><summary><small>{{ (x.qty | qty) or "?" }} × {{ x.unit_price | baht }}{% if x.discount %} − {{ x.discount | baht }}{% endif %}</small><span class="edit">Details</span></summary>
+      <div class="three">
+        <label>Quantity<input name="{{ k }}qty" value="{{ x.qty | qty }}" inputmode="decimal" class="num"></label>
+        <label>Unit price<input name="{{ k }}unit_price" value="{{ money(x.unit_price) }}" inputmode="decimal" class="num"></label>
+        <label>Discount<input name="{{ k }}discount" value="{{ money(x.discount) }}" inputmode="decimal" class="num"></label>
+      </div>
+      <label>Product code<input name="{{ k }}code" value="{{ x.code or '' }}" maxlength="64"></label>
+      <button class="danger" formaction="/receipts/{{ r.id }}/do/remove-line" name="arg" value="{{ x.id }}">Remove item</button>
+    </details>
+  </section>
+  {% endfor %}
+  <button formaction="/receipts/{{ r.id }}/do/add-line">+ Add item</button>
+
+  <section class="card fields">
+    <h2>Discount and VAT</h2>
+    <label>Discount on the whole receipt<input name="discount" value="{{ money(r.discount) }}" inputmode="decimal" class="num"></label>
+    <fieldset class="for-any-discount"><legend>What does this discount apply to?</legend>
+      {{ choice("discount_mode", r.discount_mode, "spread", "All items, in proportion") }}
+      {{ choice("discount_mode", r.discount_mode, "items", "Certain items: tick them above") }}
+      {{ choice("discount_mode", r.discount_mode, "separate", "Keep it as a separate transaction") }}
+      <div class="for-discount-separate">{{ cats("discount_category", r.discount_category_id) }}</div>
+    </fieldset>
+    <div class="two">
+      <label>VAT<input name="vat" value="{{ money(r.vat) }}" inputmode="decimal" class="num"></label>
+      <label>The VAT is<select name="vat_mode">{% for v, t in [("included", "in the prices"), ("added", "added on top"), ("none", "not shown")] %}<option value="{{ v }}" {% if r.vat_mode == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    </div>
+    <fieldset class="for-any-vat"><legend>What does the added VAT apply to?</legend>
+      {{ choice("vat_apply", r.vat_apply, "spread", "All items, in proportion") }}
+      {{ choice("vat_apply", r.vat_apply, "items", "Certain items: tick them above") }}
+      {{ choice("vat_apply", r.vat_apply, "separate", "Keep it as a separate transaction") }}
+      <div class="for-vat-separate">{{ cats("vat_category", r.vat_category_id) }}</div>
+    </fieldset>
+  </section>
+
+  <section class="card">{% set oob = false %}{% include "_summary.html" %}</section>
+</form>

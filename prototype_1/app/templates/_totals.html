@@ -1,0 +1,7 @@
+{# Totals per category. Needs: check #}
+{% if check.by_category %}
+<dl class="sums">
+  {% for name, amount in check.by_category %}<dt>{{ name }}</dt><dd class="num">{{ amount | baht }}</dd>{% endfor %}
+  <dt><b>Together</b></dt><dd class="num"><b>{{ check.grand | baht }}</b></dd>
+</dl>
+{% endif %}

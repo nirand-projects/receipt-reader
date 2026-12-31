@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Page corners{% endblock %}
+{% block content %}
+<p class="muted">Drag each circle to a corner of the paper.</p>
+<div id="editor" data-corners="{{ corners | tojson | forceescape }}" data-auto="{{ p.auto_corners | tojson | forceescape }}" data-full="{{ full | tojson | forceescape }}" data-outside="{{ outside }}">
+  <img src="/pages/{{ p.id }}/photo.jpg?v=0" alt="The original photo" draggable="false">
+  <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><path fill-rule="evenodd"/><polygon/></svg>
+  {% for name in ["Top left", "Top right", "Bottom right", "Bottom left"] %}<button type="button" class="handle" aria-label="{{ name }} corner; move with the arrow keys"></button>{% endfor %}
+  <div class="loupe" hidden></div>
+</div>
+<p id="corner-error" class="flash error" role="status" hidden>The corners cross each other.</p>
+<div class="tools">
+  <button type="button" data-set="auto">Detected outline</button>
+  <button type="button" data-set="full">Whole photo</button>
+</div>
+<form method="post" class="tools save">
+  <input type="hidden" name="corners">
+  <a class="button" href="/receipts/{{ p.receipt_id }}#p-{{ p.id }}">Cancel</a>
+  <button class="primary">Save corners</button>
+</form>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ static('corners.js') }}"></script>{% endblock %}

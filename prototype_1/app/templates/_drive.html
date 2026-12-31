@@ -1,0 +1,19 @@
+{# Sending the PDF to Google Drive. Needs: r, drive (state), in_drive (Export or None), drive_link, no_pdf, connected #}
+<section class="card" id="drive" {% if drive == "sending" %}hx-get="/receipts/{{ r.id }}/drive" hx-trigger="load delay:1s" hx-swap="outerHTML"{% endif %}>
+  <div class="page-head"><h2>Google Drive</h2>
+    {% if drive == "sent" %}<span class="tag ok">Up to date</span>
+    {% elif drive == "changed" %}<span class="tag warn">Changed since sent</span>
+    {% elif drive == "failed" %}<span class="tag bad">Not sent</span>
+    {% elif drive == "sending" %}<span class="tag">Sending…</span>
+    {% else %}<span class="tag">Not sent yet</span>{% endif %}</div>
+  {% if not connected %}<p class="muted">Google is not connected. Connect it in Settings, on the PC.</p>
+  {% else %}
+  {% if drive == "failed" %}<p class="flash error" role="status">{{ in_drive.message }}</p>{% endif %}
+  <p class="muted">{% if drive in ("sent", "changed") %}{{ in_drive.message }}, {{ in_drive.sent_at | local }}.{% else %}The PDF goes into a folder per vendor and month.{% endif %}
+    {% if drive_link %}<br><a href="{{ drive_link }}" target="_blank" rel="noopener">Open in Google Drive</a>{% endif %}</p>
+  {% if no_pdf %}<p class="muted">{{ no_pdf }}</p>{% else %}
+  <form method="post" action="/receipts/{{ r.id }}/send/drive">
+    <button class="wide {{ '' if drive == 'sent' else 'primary' }}" {% if drive == "sending" %}disabled{% endif %}>{{ {"sending": "Sending…", "sent": "Send again", "changed": "Send the changes", "failed": "Try again"}.get(drive, "Send PDF to Google Drive") }}</button>
+  </form>{% endif %}
+  {% endif %}
+</section>

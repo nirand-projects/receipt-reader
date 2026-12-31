@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>{% block title %}Receipts{% endblock %}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ static('vendor/fonts/fonts.css') }}">
+  <link rel="stylesheet" href="{{ static('ui.css') }}">
+  <script src="{{ static('vendor/htmx.min.js') }}" defer></script>
+</head>
+<body>
+  <header class="top"><h1>{{ self.title() }}</h1>{% block action %}{% endblock %}</header>
+  <main>
+    {% for kind, message in pop_flashes(request) %}
+    <p class="flash {{ kind }}" role="status">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  {% block nav %}<nav class="tabs" aria-label="Main">
+    {% for key, href, label in [("receipts", "/", "Receipts"), ("categories", "/categories", "Categories"), ("known", "/known", "Known"), ("settings", "/settings", "Settings")] %}
+    <a href="{{ href }}" {% if tab is defined and tab == key %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>{% endblock %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

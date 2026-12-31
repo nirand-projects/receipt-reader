@@ -1,0 +1,6 @@
+{# What the user should know about one line. Needs: x, check; oob = replace it in the page. #}
+<div class="state" id="s-{{ x.id }}" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% if x.category_id %}<span class="tag {{ {'known': 'ok', 'user': 'ok', 'similar': 'warn'}.get(x.source, '') }}">{{ {"known": "Known", "similar": "Like a known item", "user": "Set by you"}.get(x.source, "AI guess") }}</span>{% endif %}
+  {% for w in check.lines.get(x.id, []) if not w.startswith("Like a known") %}<span class="tag warn">{{ w }}</span>{% endfor %}
+  {% if x.id in check.amounts %}<span class="tag">Counts as {{ check.amounts[x.id] | baht }}</span>{% endif %}
+</div>

@@ -1,0 +1,18 @@
+name: receipt_reader_tunnel
+services:
+  cloudflare-tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: receipt_reader_tunnel
+    restart: always
+    command: tunnel --no-autoupdate run --url http://host.docker.internal:${PORT:-8010} --token ${CF_TUNNEL_TOKEN}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - CF_TUNNEL_TOKEN=${CF_TUNNEL_TOKEN}
+      - PORT=${PORT:-8010}
+    networks:
+      - receipt_mobile_net
+networks:
+  receipt_mobile_net:
+    name: receipt_mobile_net
+    external: false

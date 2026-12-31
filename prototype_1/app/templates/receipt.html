@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ r.ref }}{% endblock %}
+{% block content %}
+{% if r.read_error %}<p class="flash error" role="status">{{ r.read_error }}</p>{% endif %}
+{% if outdated and r.status == "review" %}<p class="flash warn">The pages were changed after reading. If that matters, read the receipt again (under Pages).</p>{% endif %}
+{% if r.status == "review" and sent and sent.remote_id %}<p class="flash warn">This receipt is already in the Google Sheet. After your changes, confirm it and send it again; the same rows are updated.</p>{% endif %}
+{% if r.status == "reading" %}{% include "_reading.html" %}
+{% elif r.status == "review" %}{% include "_review.html" %}
+{% elif r.status == "confirmed" %}{% include "_result.html" %}
+{% endif %}
+{% if r.status in ("review", "confirmed") %}{% include "_proofs.html" %}{% endif %}
+{% if r.status == "confirmed" %}
+{% include "_sheet.html" %}
+<section class="card" id="pdf">
+  <h2>PDF</h2>
+  {% if no_pdf %}<p class="muted">{{ no_pdf }}</p>{% else %}
+  <p class="muted">The receipt{% if r.proofs %} and the proof of payment{% else %}; no proof of payment yet{% endif %}.<br><span class="file">{{ pdf_name }}</span></p>
+  <a class="button primary wide" href="/receipts/{{ r.id }}/receipt.pdf?v={{ pdf_key }}" target="_blank">Open PDF</a>{% endif %}
+</section>
+{% include "_drive.html" %}
+{% endif %}
+
+{% if r.status in ("draft", "reading") %}{% include "_pages.html" %}
+{% else %}<details class="card fold" id="all-pages" {% if busy %}open{% endif %}><summary><b>Pages ({{ r.pages | length }})</b><span class="edit">Show</span></summary>{% include "_pages.html" %}{% endif %}
+{% if r.status in ("draft", "review") %}
+{% if r.pages %}
+<form method="post" action="/receipts/{{ r.id }}/read"{% if r.read_pages %} onsubmit="return confirm('Read again? This replaces everything below the photo, also your own changes.{{ ' In the Google Sheet, the rows sent before will be set to 0 and new ones added.' if sent and sent.remote_id }}')"{% endif %}>
+  <button class="{{ 'primary' if r.status == 'draft' }}">{{ "Read again" if r.read_pages else "Read receipt" }}</button>
+</form>
+{% endif %}
+<section class="{{ 'card' if r.status == 'draft' }}">
+  <h2>Add a page</h2>
+  {% set url = "/receipts/" ~ r.id ~ "/pages" %}{% set pdf = false %}{% include "_upload.html" %}
+</section>
+{% if r.status == "draft" %}<form method="post" action="/receipts/{{ r.id }}/by-hand"><button>Enter it by hand instead</button></form>{% endif %}
+{% endif %}
+{% if cost %}<p class="muted">Reading this receipt has cost ${{ "%.4f" | format(cost) }} so far.</p>{% endif %}
+{% if r.status not in ("draft", "reading") %}</details>{% endif %}
+
+<form method="post" action="/receipts/{{ r.id }}/delete" onsubmit="return confirm('Delete {{ r.ref }} and its photos from the app? This cannot be undone.{{ ' What was sent to Google Sheets and Google Drive stays there.' if (sent and sent.remote_id) or in_drive }}')">
+  <button class="danger">Delete receipt</button>
+</form>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ static('upload.js') }}"></script>
+{% if r.status == "review" %}<script type="module" src="{{ static('review.js') }}"></script>{% endif %}{% endblock %}

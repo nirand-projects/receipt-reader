@@ -1,0 +1,8 @@
+{# Needs: url; pdf = also take PDF files. Two inputs, because `capture` opens the camera directly and hides the gallery. #}
+<div class="upload" data-url="{{ url }}">
+  <label class="button primary">Take photo<input type="file" accept="image/*" capture="environment"></label>
+  <label class="button">From gallery<input type="file" accept="image/*" multiple></label>
+  {% if pdf %}<label class="button">PDF file<input type="file" accept="application/pdf,.pdf" multiple></label>{% endif %}
+  <progress max="100" value="0" hidden></progress>
+  <p class="status" role="status" hidden></p>
+</div>

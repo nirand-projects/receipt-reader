@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Google</h2>
+  {% if not google.configured %}
+  <p>Not set up yet. Add <code>APP_GOOGLE_CLIENT_ID</code> and <code>APP_GOOGLE_CLIENT_SECRET</code> to <code>.env</code> and restart the app. The steps are in <code>README.md</code>.</p>
+  {% else %}
+  <dl>
+    <dt>Account</dt><dd>{{ "Connected" if google.connected else "Not connected" }}</dd>
+    <dt>Spreadsheet</dt>
+    <dd>{% if spreadsheet %}<a href="https://docs.google.com/spreadsheets/d/{{ spreadsheet.id }}" target="_blank" rel="noopener">{{ spreadsheet.title }}</a>{% else %}Not chosen{% endif %}</dd>
+    <dt>Tab</dt><dd>{{ sheet_tab }}</dd>
+  </dl>
+  {% if on_pc %}
+  <form method="post" action="/google/connect"><button class="{{ '' if google.connected and spreadsheet else 'primary' }}">{{ "Choose another spreadsheet" if google.connected and spreadsheet else "Connect and choose spreadsheet" }}</button></form>
+  {% else %}
+  <p class="muted">To connect or change the spreadsheet, open <b>http://127.0.0.1:{{ port }}/settings</b> on the PC where the app runs. If it runs on a server, first run <code>ssh -L {{ port }}:127.0.0.1:{{ port }} yourserver</code> on your PC.</p>
+  {% endif %}
+  {% if google.connected %}
+  <form method="post" action="/google/disconnect"><button>Disconnect</button></form>
+  {% endif %}
+  {% endif %}
+</section>
+
+{% if google.connected and spreadsheet %}
+<section class="card">
+  <h2>Test the spreadsheet</h2>
+  <p>Writes one row with amount 0 to the <b>{{ sheet_tab }}</b> tab. The tab is created if it is missing. Testing again updates the same row.</p>
+  {% include "_sheet_test.html" %}
+</section>
+{% endif %}
+
+<section class="card" id="account">
+  <h2>Account</h2>
+  <p>Signed in as <b>{{ account.username }}</b>. A phone or browser stays signed in for 30 days.</p>
+  <details class="fold more">
+    <summary>Change password</summary>
+    <form method="post" action="/settings/password">
+      <input type="hidden" name="username" value="{{ account.username }}" autocomplete="username">
+      <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+      <label>New password (at least {{ least }} characters) <input type="password" name="password" autocomplete="new-password" minlength="{{ least }}" required></label>
+      <label>New password again <input type="password" name="again" autocomplete="new-password" required></label>
+      <button class="primary">Change password</button>
+    </form>
+  </details>
+  <form method="post" action="/logout"><button>Sign out</button></form>
+</section>
+{% endblock %}

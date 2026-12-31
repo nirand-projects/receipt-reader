@@ -1,0 +1,19 @@
+{# Sending to Google Sheets. Needs: r, sheet (state), sent (Export or None), spreadsheet #}
+<section class="card" id="sheet" {% if sheet == "sending" %}hx-get="/receipts/{{ r.id }}/sheet" hx-trigger="load delay:1s" hx-swap="outerHTML"{% endif %}>
+  <div class="page-head"><h2>Google Sheets</h2>
+    {% if sheet == "sent" %}<span class="tag ok">Up to date</span>
+    {% elif sheet == "changed" %}<span class="tag warn">Changed since sent</span>
+    {% elif sheet == "failed" %}<span class="tag bad">Not sent</span>
+    {% elif sheet == "sending" %}<span class="tag">Sending…</span>
+    {% else %}<span class="tag">Not sent yet</span>{% endif %}</div>
+  {% if not spreadsheet %}<p class="muted">No spreadsheet yet. Choose it in Settings, on the PC.</p>
+  {% else %}
+  {% if sheet == "failed" %}<p class="flash error" role="status">{{ sent.message }}</p>{% endif %}
+  {% if sheet == "elsewhere" %}<p class="muted">It was sent to another spreadsheet before. Sending adds it to the one chosen now.</p>{% endif %}
+  <p class="muted">{% if sheet in ("sent", "changed") %}Sent {{ sent.sent_at | local }}: {{ sent.message }}.<br>{% endif %}
+    <a href="https://docs.google.com/spreadsheets/d/{{ spreadsheet.id }}" target="_blank" rel="noopener">{{ spreadsheet.title }}</a></p>
+  <form method="post" action="/receipts/{{ r.id }}/send/sheet">
+    <button class="wide {{ '' if sheet == 'sent' else 'primary' }}" {% if sheet == "sending" %}disabled{% endif %}>{{ {"sending": "Sending…", "sent": "Send again", "changed": "Send the changes", "failed": "Try again"}.get(sheet, "Send to Google Sheets") }}</button>
+  </form>
+  {% endif %}
+</section>

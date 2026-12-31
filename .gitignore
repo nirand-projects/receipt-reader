@@ -1,0 +1,17 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Receipt photos, app data and secrets
+_auto_por_tho/
+_data/
+_temp/
+prototype_1/data/
+.env

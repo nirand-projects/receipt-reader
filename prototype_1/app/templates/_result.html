@@ -1,0 +1,22 @@
+{# A confirmed receipt, read-only. #}
+<section class="card result">
+  <div class="page-head"><h2>{{ r.vendor }}</h2><span class="tag ok">Confirmed</span></div>
+  <dl>
+    <dt>Date</dt><dd>{{ r.date.strftime("%d %b %Y") }}</dd>
+    {% if r.doc_no %}<dt>Number</dt><dd>{{ r.doc_no }}</dd>{% endif %}
+    {% if r.tax_id %}<dt>Tax ID</dt><dd>{{ r.tax_id }}</dd>{% endif %}
+    <dt>Total</dt><dd><b>{{ r.total | baht }}</b></dd>
+  </dl>
+  <ul class="items">
+    {% for x in r.lines %}
+    <li><div class="item"><span>{{ x.description }}</span><b class="num">{{ check.amounts.get(x.id, x.net) | baht }}</b></div>
+      <small>{{ x.category.name }}{% if x.id in check.amounts %} · {{ x.net | baht }} before discount or VAT{% endif %}</small></li>
+    {% endfor %}
+    {% if r.discount and r.discount_mode == "separate" %}<li><div class="item"><span>Discount</span><b class="num">−{{ r.discount | baht }}</b></div><small>{{ r.discount_category.name }}</small></li>{% endif %}
+    {% if r.vat and r.vat_mode == "added" and r.vat_apply == "separate" %}<li><div class="item"><span>VAT</span><b class="num">{{ r.vat | baht }}</b></div><small>{{ r.vat_category.name }}</small></li>{% endif %}
+  </ul>
+  <h2>Per category</h2>
+  {% include "_totals.html" %}
+  {% if r.note %}<h2>Note</h2><p class="note">{{ r.note }}</p>{% endif %}
+</section>
+<form method="post" action="/receipts/{{ r.id }}/reopen"><button>Edit</button></form>

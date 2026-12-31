@@ -1,0 +1,34 @@
+<ol class="list pages" id="pages" {% if busy %}hx-get="/receipts/{{ r.id }}/pages" hx-trigger="load delay:1s" hx-swap="outerHTML"{% endif %}>
+  {% for p in r.pages %}
+  <li class="card" id="p-{{ p.id }}">
+    <div class="page-head"><b>Page {{ loop.index }}{% if r.pages | length > 1 %} of {{ r.pages | length }}{% endif %}</b>
+      {% if p.status == "processing" %}<span class="tag">Straightening…</span>
+      {% elif p.status == "failed" %}<span class="tag bad">Failed</span>
+      {% elif p.needs_check %}<span class="tag warn">Check outline</span>
+      {% elif p.corners %}<span class="tag ok">Set by hand</span>
+      {% else %}<span class="tag ok">Looks good</span>{% endif %}
+    </div>
+    {% if p.needs_check %}<p>{{ p.problems | join(". ") }}. If the page below is not cut out well, adjust its corners.</p>{% endif %}
+    {% if p.error %}<p>{{ p.error[0] | upper }}{{ p.error[1:] }}. Remove this page and add the photo again.</p>{% endif %}
+    {% if p.id in twins %}<p class="flash warn">The same photo is already in {{ twins[p.id] }}.</p>{% endif %}
+    {% if p.status == "ready" %}
+    <a href="/pages/{{ p.id }}/page.jpg?v={{ p.rev }}" target="_blank"><img class="page" src="/pages/{{ p.id }}/page.jpg?v={{ p.rev }}" alt="Page {{ loop.index }}, straightened"></a>
+    {% endif %}
+    <div class="tools">
+      {% if p.status == "ready" %}
+      <a class="button {{ 'primary' if p.needs_check }}" href="/pages/{{ p.id }}/corners">Corners</a>
+      <form method="post" action="/pages/{{ p.id }}/turn"><button>Turn ↻</button></form>
+      {% endif %}
+      {% if r.pages | length > 1 %}
+      <form method="post" action="/pages/{{ p.id }}/move" class="move">
+        <button name="step" value="-1" aria-label="Move page {{ loop.index }} up" {% if loop.first %}disabled{% endif %}>↑</button>
+        <button name="step" value="1" aria-label="Move page {{ loop.index }} down" {% if loop.last %}disabled{% endif %}>↓</button>
+      </form>
+      {% endif %}
+      <form method="post" action="/pages/{{ p.id }}/delete" onsubmit="return confirm('Remove page {{ loop.index }}?')"><button class="danger">Remove</button></form>
+    </div>
+  </li>
+  {% else %}
+  <li class="empty muted">This receipt has no pages.</li>
+  {% endfor %}
+</ol>
