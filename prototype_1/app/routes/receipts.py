@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.background import BackgroundTask
 
 from app.models import Page, Receipt
-from app.models.receipt import CONFIRMED, PROCESSING, PROOF, READING, RECEIPT
+from app.models.receipt import CONFIRMED, ONLINE, PROCESSING, PROOF, READING, RECEIPT
 from app.pipeline import photo
 from app.services import categories, compiled, known, overview, reading, review, sending
 from app.services import receipts as svc
@@ -75,10 +75,10 @@ def export(request: Request, db: DB, kind: str, period: Period, vendor: str = ""
 
 
 # Uploads are sent by static/upload.js, which shows the progress; hence JSON replies.
-def _upload(request: Request, db, files, receipt=None, kind=RECEIPT):
+def _upload(request: Request, db, files, receipt=None, kind=RECEIPT, read_as=None):
     st = request.app.state
     try:
-        r = svc.add_pages(db, st.settings, st.jobs, files, receipt, kind)
+        r = svc.add_pages(db, st.settings, st.jobs, files, receipt, kind, read_as)
     except svc.ReceiptError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
     return JSONResponse({"url": f"/receipts/{r.id}"}, status_code=201)
@@ -87,6 +87,12 @@ def _upload(request: Request, db, files, receipt=None, kind=RECEIPT):
 @router.post("/receipts")
 def create(request: Request, db: DB, files: Files):
     return _upload(request, db, files)
+
+
+@router.post("/orders")
+def create_order(request: Request, db: DB, files: Files):
+    """Screenshots of one online order."""
+    return _upload(request, db, files, read_as=ONLINE)
 
 
 @router.post("/slips")
@@ -191,6 +197,12 @@ def read(request: Request, db: DB, receipt_id: str):
     return redirect(f"/receipts/{r.id}")
 
 
+@router.post("/receipts/{receipt_id}/read-as/{what}")
+def read_as(request: Request, db: DB, receipt_id: str, what: str):
+    st = request.app.state
+    return _act(request, _receipt(db, receipt_id), lambda r: reading.switch(db, st.settings, st.jobs, r, what))
+
+
 @router.post("/receipts/{receipt_id}/by-hand")
 def by_hand(request: Request, db: DB, receipt_id: str):
     return _act(request, _receipt(db, receipt_id), lambda r: reading.by_hand(db, r))
@@ -277,7 +289,10 @@ def reading_status(request: Request, db: DB, receipt_id: str):
 @router.get("/receipts/{receipt_id}/pages")
 def pages(request: Request, db: DB, receipt_id: str):
     """The page list alone, polled while photos are being straightened."""
-    return render(request, "_pages.html", **_pages_context(db, _receipt(db, receipt_id)))
+    r = _receipt(db, receipt_id)
+    if r.status == READING:  # an online order, read as soon as it is ready
+        return Response(headers={"HX-Refresh": "true"})
+    return render(request, "_pages.html", **_pages_context(db, r))
 
 
 @router.post("/receipts/{receipt_id}/delete")

@@ -12,6 +12,7 @@ PROCESSING, READY, FAILED = "processing", "ready", "failed"  # page.status
 DRAFT, READING, REVIEW, CONFIRMED = "draft", "reading", "review", "confirmed"  # receipt.status
 INCLUDED, ADDED, NONE = "included", "added", "none"  # receipt.vat_mode
 SPREAD, ITEMS, SEPARATE = "spread", "items", "separate"  # receipt.discount_mode, .vat_apply
+PAPER, ONLINE = "paper", "online"  # receipt.read_as
 KNOWN, SIMILAR, AI, USER = "known", "similar", "ai", "user"  # line.source
 
 
@@ -43,6 +44,7 @@ class Receipt(Base):
     total: Mapped[int | None]
     confidence: Mapped[int | None]  # 0-100, for vendor, date and totals
     note: Mapped[str | None] = mapped_column(Text)
+    read_as: Mapped[str | None] = mapped_column(String(16))  # None = nobody has said; a screenshot may turn out to be an order
     read_pages: Mapped[str | None] = mapped_column(String(64))  # which page images were read (pages_key)
     read_error: Mapped[str | None] = mapped_column(String(1000))
     last_line: Mapped[int] = mapped_column(default=0)  # line numbers are never reused

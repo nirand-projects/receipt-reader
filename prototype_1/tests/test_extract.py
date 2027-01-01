@@ -11,8 +11,8 @@ def item(net, qty=1, price=None, disc=0, **kw):
     return {"description": "x", "qty": qty, "unit_price": price, "discount": disc, "net": net, "category": "c1", **kw}
 
 
-def read(items, total, **kw):
-    return extract.clean({"items": items, "total": total, "date": "2026-10-16", **kw}, ["cat-1", "cat-2"], 1)
+def read(items, total, online=False, **kw):
+    return extract.clean({"items": items, "total": total, "date": "2026-10-16", **kw}, ["cat-1", "cat-2"], 1, online)
 
 
 WEALIMEX = [item(278.54, 1, 310.32, 31.78), item(211.42, 1, 219.84, 8.42)]
@@ -94,3 +94,23 @@ def test_shopping_app(items, total, kw, discount, nets):
 def test_shopping_app_with_an_item_missing():
     assert not extract.adds_up(read([item(100)], 170, order_app="Shopee", shipping=40))
     assert not extract.adds_up(read([item(100)], 170, order_app="Shopee"))
+
+
+@pytest.mark.parametrize("app,vendor,note", [
+    ("LAZADA Thailand", "Lazada", "ร้าน / Shop: Shop A"), ("TikTok", "TikTok Shop", "ร้าน / Shop: Shop A"),
+    ("LINE MAN", "LINE MAN", "ร้าน / Shop: Shop A"), ("GrabFood", "Grab", "ร้าน / Shop: Shop A"),
+    ("NocNoc", "NocNoc", "ร้าน / Shop: Shop A"), (None, "Shop A", None), ("shop a", "shop a", None)])
+def test_platforms(app, vendor, note):
+    r = read([item(100)], 90, online=True, vendor="Shop A", order_app=app)
+    assert (r.vendor, r.note, r.discount) == (vendor, note, 1000)
+
+
+@pytest.mark.parametrize("currency", ["THB", "thb", "฿", "บาท", None])
+def test_baht(currency):
+    assert read([item(100)], 90, online=True, currency=currency).total == 9000
+
+
+def test_other_currencies_are_not_counted_as_baht():
+    r = read([item(10, price=10)], 12.5, online=True, vendor="X", currency="USD")
+    assert (r.total, r.discount, r.items[0].net, r.items[0].unit_price) == (None, 0, None, None)
+    assert "USD, total 12.50" in r.note

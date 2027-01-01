@@ -20,8 +20,9 @@ Built so far:
 8. Sign-in: one account, created on the command line. Nothing but the sign-in page opens without it.
 9. First page: total expense of a period (this month, 2 or 4 months, any range of months), per month and per vendor,
    and an export of the same selection as CSV for Excel or as one PDF. Only confirmed receipts count.
-10. Expenses with only a payment slip: **Choose payment slips** on the first page. Each slip is read at once and becomes one expense.
-11. Shopee orders, as phone screenshots of the order details. The vendor is "Shopee", the shop is in the note, and the order total counts.
+10. Expenses with only a payment slip: **Payment slip only** on the first page. Each slip is read at once and becomes one expense.
+11. Online orders (Shopee, Lazada and others): **Online order** on the first page, with all screenshots of one order.
+    The vendor is the platform, the shop is in the note, and the order total counts.
 
 For a server: [`deploy/`](deploy) has the configs for supervisor and nginx. Open points: [`_note/todo.md`](_note/todo.md).
 

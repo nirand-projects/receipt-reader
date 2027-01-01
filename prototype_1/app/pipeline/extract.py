@@ -62,23 +62,32 @@ Output ONLY this JSON, amounts as plain numbers without commas:
    "category": "c1", "confidence": 95, "category_confidence": 90, "page": 1}}],
  "discount": 0.00, "vat": 0.00, "vat_mode": "included", "total": 0.00, "confidence": 95, "handwriting": ""{order_json}}}"""
 
-# Only for screenshots: with this in the prompt, paper receipts were read a little worse.
-ORDER_VERSION = "r2-order1"
-ORDER_PROMPT = """SHOPPING APP: only if the images are screenshots of an order in a shopping app (Shopee, Lazada, TikTok Shop ...).
-- order_app: the app's name, e.g. "Shopee". Shopee has an orange design, "รายละเอียดคำสั่งซื้อ" as its title and "Mall"
-  or "ร้านแนะนำ" before the shop. For every other document: null, and ignore the rest of this section.
-- vendor: the shop's name as shown. doc_no: the order number (หมายเลขคำสั่งซื้อ).
+# Only for orders and screenshots: with this in the prompt, paper receipts were read a little worse.
+ORDER_VERSION = "r2-order2"
+ORDER_SURE = "the images are screenshots or photos of ONE order placed online."
+ORDER_MAYBE = """only if the images are screenshots of an order on a shopping platform.
+For every other document use null for order_app and ignore the rest of this section."""
+ORDER_PROMPT = """ONLINE ORDER: {when}
+- order_app: the platform the order was placed on: "Shopee", "Lazada", "TikTok Shop", "LINE SHOPPING", "Grab", "LINE MAN",
+  "Temu", "AliExpress", "Amazon" or another one. Shopee has an orange design, "รายละเอียดคำสั่งซื้อ" as its title and "Mall" or
+  "ร้านแนะนำ" before the shop. null if you cannot tell, or if the shop sells on its own website.
+- vendor: the name of the shop or restaurant as shown. doc_no: the order number (หมายเลขคำสั่งซื้อ, Order ID).
 - date and date_printed: when the order was placed (เวลาที่สั่งซื้อ), not paid, shipped or received. Ignore the phone's clock.
-- items: unit_price is the price shown for one piece, never the crossed-out one; qty is "x1", "x2" ...;
-  net = qty x unit_price; discount 0. Advertisements and recommended products are not items.
+- items: unit_price is the price of one piece, never the crossed-out one; qty is "x1", "x2" ...; net = qty x unit_price.
+  Copy the price printed at the item. Never lower it to fit the order total: an order total below the sum of the items is
+  normal, because of vouchers. discount 0. Only if the app prints one price for all pieces of a line, net is that price.
+  Advertisements and recommended products are not items.
 - The screenshots can overlap. An item visible at the end of one and again at the start of the next counts once.
-- total: the order total (รวมคำสั่งซื้อ, ยอดชำระเงินทั้งหมด).
-- shipping: the shipping fee (ค่าจัดส่ง) if shown, after its own shipping discount, else null.
+- total: the order total, after everything (รวมคำสั่งซื้อ, ยอดชำระเงินทั้งหมด, Total).
+- shipping: shipping and other fees (ค่าจัดส่ง, ค่าธรรมเนียม) together if shown, after a shipping discount, else null.
 - discount: vouchers, codes and coins together if shown, else 0. Without the shipping discount.
+- currency: the currency of the total, e.g. "THB". ฿ and บาท are THB.
 
 """
 ORDER_JSON = """,
- "order_app": null, "shipping": null"""
+ "order_app": null, "shipping": null, "currency": "THB\""""
+PLATFORMS = {"shopee": "Shopee", "lazada": "Lazada", "tiktok": "TikTok Shop", "lineman": "LINE MAN", "lineshopping": "LINE SHOPPING",
+             "grab": "Grab", "temu": "Temu", "aliexpress": "AliExpress", "amazon": "Amazon"}
 
 SLIP_VERSION = "s1"
 SLIP_PROMPT = """You read payment slips of Thai banks and payment apps for a small business in Thailand.
@@ -136,18 +145,19 @@ class Reading:
     confidence: int | None = None
     note: str | None = None
     items: list[Item] = field(default_factory=list)
-    order_app: str | None = None  # "Shopee": an order in a shopping app
+    online: bool = False  # an order placed online
 
 
 def build_prompt(categories: list[tuple[str, str]], examples: list[tuple[str, int]] = (), own_tax_ids=(),
-                 template: str = PROMPT, screenshot: bool = False) -> str:
+                 template: str = PROMPT, order: str | None = None) -> str:
     """categories: (name, hint), in order; they get the ids c1, c2, ...
+    order: ORDER_SURE, ORDER_MAYBE or None = nothing about online orders.
     examples: (item name, place of its category, from 0), as the user confirmed them."""
     rows = [f'- c{i}: {json.dumps(n, ensure_ascii=False)}' + (f" ({' '.join(h.split())})" if h else "")
             for i, (n, h) in enumerate(categories, 1)]
     known = "".join(f"\n- {json.dumps(n, ensure_ascii=False)} -> c{i + 1}" for n, i in examples)
     return template.format(
-        order=ORDER_PROMPT if screenshot else "", order_json=ORDER_JSON if screenshot else "",
+        order=ORDER_PROMPT.format(when=order) if order else "", order_json=ORDER_JSON if order else "",
         categories="\n".join(rows) or "(none: use null)",
         examples=f"\nItems the user has put into categories before. Decide similar items the same way:{known}" if known else "",
         own=f" The customer's is {' or '.join(own_tax_ids)}." if own_tax_ids else "")
@@ -204,8 +214,8 @@ def _date(v) -> dt.date | None:
         return None
 
 
-def clean(out: dict, category_ids: list[str], n_pages: int) -> Reading:
-    """Whatever the model returned, with types the app can rely on."""
+def clean(out: dict, category_ids: list[str], n_pages: int, online: bool = False) -> Reading:
+    """Whatever the model returned, with types the app can rely on. online: the user says it is an online order."""
     r = Reading(
         vendor=_text(out.get("vendor"), 200), doc_no=_text(out.get("doc_no"), 100),
         doc_type=_text(out.get("doc_type"), 100), date=_date(out.get("date")),
@@ -229,29 +239,43 @@ def clean(out: dict, category_ids: list[str], n_pages: int) -> Reading:
             category_id=by_code.get(str(x.get("category"))), confidence=_percent(x.get("confidence")),
             category_confidence=_percent(x.get("category_confidence")),
             page_no=int(page) if page is not None and 1 <= page <= n_pages else (1 if n_pages == 1 else None)))
-    if app := _text(out.get("order_app"), 50):
-        return _order(r, app, satang(out.get("shipping")))
+    app = _text(out.get("order_app"), 50)
+    if app or online:
+        return _order(r, app, satang(out.get("shipping")), _text(out.get("currency"), 20))
     return settle(r)
 
 
-def _order(r: Reading, app: str, shipping: int | None) -> Reading:
-    """An order in a shopping app. The app is the vendor: the shops are too many, and each is used once.
+def _order(r: Reading, app: str | None, fees: int | None, currency: str | None) -> Reading:
+    """An online order. The platform is the vendor: its shops are too many, and each is used once. Without a
+    platform (a shop's own website) the shop is.
 
     What was paid is the order total. Vouchers, coins and shipping are often folded away, so the
     difference to the items is taken as one discount, or as shipping if the screenshot shows a fee.
     """
-    r.order_app = next((a for a in ("Shopee", "Lazada", "TikTok Shop") if a.split()[0].lower() in app.lower()), app)
-    shop = r.vendor if r.vendor and r.vendor.lower() != r.order_app.lower() else None
-    r.note = "\n".join(x for x in (f"ร้าน / Shop: {shop}" if shop else None, r.note) if x) or None
-    r.vendor, r.doc_type, r.tax_id, r.vat, r.vat_mode = r.order_app, f"{r.order_app} order", None, None, "none"
+    r.online = True
+    key = re.sub(r"[^a-z]", "", (app or "").lower())
+    platform = next((name for k, name in PLATFORMS.items() if k in key), app)
+    notes = [r.note]
+    if platform:
+        if r.vendor and r.vendor.lower() != platform.lower():
+            notes.insert(0, f"ร้าน / Shop: {r.vendor}")
+        r.vendor = platform
+    r.doc_type, r.tax_id, r.vat, r.vat_mode = f"{platform or 'Online'} order", None, None, "none"
+    if currency and currency.upper() not in ("THB", "BAHT", "฿", "บาท"):  # never counted as baht
+        notes.append(f"ราคาเป็น / Prices in {currency}" + (f", total {r.total / 100:,.2f}" if r.total is not None else "")
+                     + ". Enter the amounts in baht.")
+        r.total, r.discount = None, 0
+        for i in r.items:
+            i.net = i.unit_price = None
+    r.note = "\n".join(x for x in notes if x) or None
     if r.total is None or not r.items or any(i.net is None for i in r.items):
         return r
     more = r.total - sum(i.net for i in r.items)
     if more <= 0:
         r.discount = -more
-    elif shipping and more <= shipping:
+    elif fees and more <= fees:
         r.discount = 0
-        r.items.append(Item("ค่าจัดส่ง / Shipping", qty=1, unit_price=more, net=more))
+        r.items.append(Item("ค่าจัดส่ง / Shipping and fees", qty=1, unit_price=more, net=more))
     return r  # else an item is missing: shown as not adding up
 
 

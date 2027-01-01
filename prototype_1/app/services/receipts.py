@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.jobs import JobRunner, handler
 from app.models import DeletedReceipt, Job, Page, Receipt, Setting
 from app.models.base import new_id
-from app.models.receipt import CONFIRMED, DRAFT, FAILED, PROCESSING, PROOF, READING, READY, RECEIPT
+from app.models.receipt import CONFIRMED, DRAFT, FAILED, ONLINE, PROCESSING, PROOF, READING, READY, RECEIPT
 from app.pipeline import pdf, photo
 
 log = logging.getLogger("app.receipts")
@@ -86,7 +86,7 @@ def _next_number(db: Session) -> int:
 
 
 def add_pages(db: Session, settings, jobs: JobRunner | None, files: list[UploadFile], receipt: Receipt | None = None,
-              kind: str = RECEIPT) -> Receipt:
+              kind: str = RECEIPT, read_as: str | None = None) -> Receipt:
     """Add photos to a receipt (None = a new one). All files are taken, or none.
     jobs None: the caller starts the jobs."""
     files = [f for f in files if f.filename]
@@ -106,7 +106,7 @@ def add_pages(db: Session, settings, jobs: JobRunner | None, files: list[UploadF
             pages.append(page)
             _store(up, original_path(settings, page), page)
         if is_new:
-            receipt = Receipt(id=rid, number=_next_number(db))
+            receipt = Receipt(id=rid, number=_next_number(db), read_as=read_as)
             db.add(receipt)
         start = max((p.position for p in old), default=-1) + 1
         for i, page in enumerate(pages):
@@ -145,10 +145,11 @@ def add_slips(db: Session, settings, jobs: JobRunner, files: list[UploadFile]) -
     return made
 
 
-def _read_slip(page: Page, settings) -> bool:
-    """A new payment slip is read at once: there is no outline to check first."""
+def _read_now(page: Page, settings) -> bool:
+    """A new payment slip or online order is read at once: there is no outline to check first."""
     r = page.receipt
-    if r.status != DRAFT or not r.slip_only or not settings.ai_api_key or any(p.status != READY for p in r.proofs):
+    if (r.status != DRAFT or not (r.slip_only or r.read_as) or not settings.ai_api_key
+            or any(p.status != READY for p in r.documents)):
         return False
     r.status, r.read_error = READING, None
     return True
@@ -190,7 +191,7 @@ def _build(settings, page: Page, img=None) -> None:
 
 def _prepared(db: Session, page: Page, ctx) -> None:
     page.status, page.error = READY, None
-    if _read_slip(page, ctx.settings):
+    if _read_now(page, ctx.settings):
         ctx.runner.enqueue(db, READ, page.receipt_id)
     db.commit()
 
@@ -208,7 +209,8 @@ def prepare(db: Session, job: Job, ctx) -> None:
             _prepared(db, page, ctx)
             return
         img = photo.load(original)
-        found = photo.find_paper(img)
+        online = page.kind == RECEIPT and page.receipt.read_as == ONLINE
+        found = photo.Outline(photo.FULL) if online else photo.find_paper(img)
         page.auto_corners, page.problems = found.corners, found.problems
         if page.kind == PROOF:
             page.corners = photo.FULL  # the detected outline is one tap away in the corner editor

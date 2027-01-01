@@ -34,14 +34,19 @@
 </section>
 {% endif %}
 <section class="card">
-  <h2>New receipt or Shopee order</h2>
-  <p class="muted">For a receipt with several pages, choose them all, or add the others afterwards. For Shopee, use screenshots of the order details, with the <b>˅</b> beside the total opened.</p>
-  {% set url = "/receipts" %}{% include "_upload.html" %}
-</section>
-<section class="card">
-  <h2>No receipt, only a payment slip</h2>
-  <p class="muted">The app reads the amount, date and recipient. Each slip becomes one expense, so you can choose several.</p>
-  {% set url = "/slips" %}{% set single = "Choose payment slips" %}{% include "_upload.html" %}
+  <h2>New expense</h2>
+  {# like _upload.html, but every button has its own address #}
+  <div class="upload">
+    <label class="button primary">Take photo of receipt<input type="file" accept="image/*" capture="environment" data-url="/receipts"></label>
+    <label class="button">Receipt from gallery<input type="file" accept="image/*" multiple data-url="/receipts"></label>
+    <label class="button">Online order<input type="file" accept="image/*" multiple data-url="/orders"></label>
+    <label class="button">Payment slip only<input type="file" accept="image/*" multiple data-url="/slips"></label>
+    <progress max="100" value="0" hidden></progress>
+    <p class="status" role="status" hidden></p>
+  </div>
+  <p class="muted"><b>Receipt:</b> choose all pages of one receipt.<br>
+    <b>Online order</b> (Shopee, Lazada …): all screenshots of one order, with the price details opened.<br>
+    <b>Payment slip only:</b> each slip is a separate expense.</p>
 </section>
 {% if o.any %}
 <div class="filter" id="list">

@@ -143,7 +143,7 @@ after an explicit "save anyway".
 
 ## Expenses without a normal receipt
 
-**1. Only a payment slip** (built). *Choose payment slips* on the first page; each picture is an expense of its own.
+**1. Only a payment slip** (built). *Payment slip only* on the first page; each picture is an expense of its own.
 
 - Slips are not cropped and are read at once, with their own instructions. Date, amount and reference come from the slip; the
   vendor is the recipient (the shop in brackets for ถุงเงิน); the item is the note typed in the bank app, if there is one.
@@ -153,14 +153,19 @@ after an explicit "save anyway".
 - Warnings before confirming: the same slip or reference number was added before; a receipt and a slip-only expense with the
   same amount are at most 3 days apart. Two slips with the same amount are normal and give no warning.
 
-**2. Shopee orders** (built), added like a receipt, as phone screenshots of the order details.
+**2. Online orders** (built): Shopee, Lazada, TikTok Shop, Grab and others. *Online order* on the first page; all screenshots
+chosen together are one order, and are read at once.
 
-- Vendor "Shopee", the shop's name in the note, so that there is one total and one folder, and items are remembered across shops.
+- The vendor is the platform, the shop's name is in the note, so that there is one total and one folder per platform, and items
+  are remembered across its shops. Without a platform (a shop's own website) the vendor is the shop.
 - Order date and order number. The order total counts, not the item prices: the difference is a discount (vouchers, coins,
-  shipping together). Crossed-out prices are ignored.
-- A shipping fee that is larger than the vouchers becomes an item of its own. If the items do not explain the total, the app says so.
-- A phone screenshot is recognised by being tall, with rows of one single colour. It is not straightened, and only then the
-  AI is asked about shopping apps: with those instructions, Makro failed to add up in 2 of 6 readings, without them in 0 of 5. An item visible in two overlapping screenshots counts once.
+  shipping together). Crossed-out prices are ignored. An item visible in two overlapping screenshots counts once.
+- Shipping and fees larger than the vouchers become an item of their own. If the items do not explain the total, the app says so.
+- Prices in another currency are never taken as baht: the amounts stay empty, and the original total is in the note.
+- The choice is stored (`receipt.read_as`). *Read as a normal receipt* / *Read as an online order* corrects a wrong button.
+- Safety net: a phone screenshot added as a receipt (tall, with rows of one single colour) is not straightened, and the AI is
+  asked whether it is an order. Paper receipts are never asked: with those instructions, Makro failed to add up in 2 of 6
+  readings, without them in 0 of 5.
 
 **3. Cash, no document** (planned). *Enter by hand*: date (today), paid to, items, category, amount, note. Its PDF is a simple
 page made by the app, which says that there is no receipt. Until then "One PDF" has nothing to show for such an expense.
@@ -374,4 +379,4 @@ Made 2026-12-31:
 10. The app never removes sheet rows. A removed item gets amount 0, and edits are carried over on resend.
 11. The app has a sign-in with one account and no roles (changed from "no login").
 12. Deployed on a Linux server with nginx and supervisor (changed from starting with Windows). Cloudflare is "DNS only" there, so it protects nothing.
-13. A payment slip alone is enough for an expense; several slips are several expenses. Shopee orders have the vendor "Shopee". See [Expenses without a normal receipt](#expenses-without-a-normal-receipt).
+13. A payment slip alone is enough for an expense; several slips are several expenses. An online order has the platform as its vendor ("Shopee", "Lazada"). See [Expenses without a normal receipt](#expenses-without-a-normal-receipt).

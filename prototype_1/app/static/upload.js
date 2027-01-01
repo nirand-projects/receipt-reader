@@ -20,11 +20,11 @@ for (const box of document.querySelectorAll(".upload")) {
     say(text, true);
   };
 
-  function send(files) {
+  function send(files, url) {
     const data = new FormData();
     for (const f of files) data.append("files", f, f.name);
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", box.dataset.url);
+    xhr.open("POST", url);
     xhr.responseType = "json";
     xhr.upload.onprogress = (e) => {
       if (!e.lengthComputable) return;
@@ -46,7 +46,7 @@ for (const box of document.querySelectorAll(".upload")) {
     xhr.send(data);
   }
 
-  inputs.forEach((i) => i.addEventListener("change", () => { if (i.files.length) send([...i.files]); }));
+  inputs.forEach((i) => i.addEventListener("change", () => { if (i.files.length) send([...i.files], i.dataset.url || box.dataset.url); }));
 }
 // coming back with the browser's Back button: the page may still look busy
 window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });

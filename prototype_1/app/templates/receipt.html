@@ -32,6 +32,10 @@
   <h2>{{ "Add the receipt, if there is one" if r.slip_only else "Add a page" }}</h2>
   {% set url = "/receipts/" ~ r.id ~ "/pages" %}{% set pdf = false %}{% include "_upload.html" %}
 </section>
+{% if r.pages and not busy %}
+{% set other, label = ("paper", "Read as a normal receipt") if r.read_as == "online" else ("online", "Read as an online order") %}
+<form method="post" action="/receipts/{{ r.id }}/read-as/{{ other }}"{% if r.read_pages %} onsubmit="return confirm('{{ label }}? This replaces everything below the photo, also your own changes.{{ ' In the Google Sheet, the rows sent before will be set to 0 and new ones added.' if sent and sent.remote_id }}')"{% endif %}><button>{{ label }}</button></form>
+{% endif %}
 {% if r.status == "draft" %}<form method="post" action="/receipts/{{ r.id }}/by-hand"><button>Enter it by hand instead</button></form>{% endif %}
 {% endif %}
 {% if cost %}<p class="muted">Reading this receipt has cost ${{ "%.4f" | format(cost) }} so far.</p>{% endif %}
