@@ -3,13 +3,13 @@
 From a fresh clone to a running app. There are two servers, connected by WireGuard:
 
 ```
-phone ── https ──> nginx server (public, VPN 10.66.66.1) ── http inside WireGuard ──> app server (VPN 10.66.66.5), port 8010
+phone ── https ──> nginx server (public, VPN 10.66.66.1) ── http inside WireGuard ──> app server (VPN 10.66.66.32), port 8010
 ```
 
-**`10.66.66.5` is an example.** Put the app server's real VPN address there, everywhere in this document. To find it, run
-`ip -4 addr` on the app server and look at the WireGuard interface, often `wg0`.
+If the app server's VPN address ever changes, `ip -4 addr` shows the new one (look at the WireGuard interface, often `wg0`).
+Change it in `.env` and in nginx.
 
-The other examples use the Linux user `nnnpooh`, the folder `/home/nnnpooh/receipt-reader`, the address
+The examples use the Linux user `nnnpooh`, the folder `/home/nnnpooh/receipt-reader`, the address
 `receipts.example.com`, and Ubuntu or Debian with supervisor on the app server. Work as that user, not as root; `sudo` is
 written where it is needed. Steps 1 to 6 are on the **app server**, step 7 is on the **nginx server**.
 
@@ -59,7 +59,7 @@ Fill in `APP_ALLOWED_HOSTS` (your address, without `https://`), `APP_AI_API_KEY`
 `APP_GOOGLE_CLIENT_SECRET`. Then remove the `# ` in front of these two and fill them in:
 
 ```
-APP_HOST=10.66.66.5
+APP_HOST=10.66.66.32
 FORWARDED_ALLOW_IPS=10.66.66.1
 ```
 
@@ -84,7 +84,7 @@ to send such a receipt. Then move the data instead, or choose another spreadshee
 in the repository folder:
 
 ```
-scp -r prototype_1/data nnnpooh@10.66.66.5:receipt-reader/prototype_1/
+scp -r prototype_1/data nnnpooh@10.66.66.32:receipt-reader/prototype_1/
 ```
 
 (If that computer is not in the VPN, use the address you normally use for SSH to the app server. `receipts.example.com` is
@@ -110,7 +110,7 @@ cd ~/receipt-reader/prototype_1
 In a second window on the app server:
 
 ```
-curl -I -H "Host: receipts.example.com" http://10.66.66.5:8010/login
+curl -I -H "Host: receipts.example.com" http://10.66.66.32:8010/login
 ```
 
 With your own address in place of `receipts.example.com`, it must answer `200 OK`. Run the same command on the
@@ -154,7 +154,7 @@ Add a **Proxy Host**:
 |---|---|---|
 | Details | Domain Names | your address |
 | | Scheme | `http` (WireGuard encrypts this part) |
-| | Forward Hostname / IP | `10.66.66.5` |
+| | Forward Hostname / IP | `10.66.66.32` |
 | | Forward Port | `8010` |
 | | Cache Assets | off |
 | SSL | SSL Certificate | Request a new certificate |
@@ -185,7 +185,7 @@ and the app server's in the first two lines:
 
 ```
 SITE=receipts.example.com
-APP=10.66.66.5
+APP=10.66.66.32
 sed "s/receipts\.example\.com/$SITE/g; s/127\.0\.0\.1:8010/$APP:8010/" nginx.conf | sudo tee /etc/nginx/sites-available/receipt-reader >/dev/null
 sudo ln -s /etc/nginx/sites-available/receipt-reader /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
@@ -210,10 +210,10 @@ Google sends the browser back to `127.0.0.1`, so this goes through an SSH tunnel
 (it uses the same port):
 
 ```
-ssh -L 8010:10.66.66.5:8010 nnnpooh@10.66.66.5
+ssh -L 8010:10.66.66.32:8010 nnnpooh@10.66.66.32
 ```
 
-The first `10.66.66.5` is `APP_HOST`. The second is how you reach the app server by SSH; without the VPN, use its usual address.
+The first `10.66.66.32` is `APP_HOST`. The second is how you reach the app server by SSH; without the VPN, use its usual address.
 
 Leave that window open. On the PC, open <http://127.0.0.1:8010/settings>, sign in to the app, press **Connect and choose
 spreadsheet**, and pick the file. Then press **Write test row**. Afterwards the SSH window can be closed; the tunnel is needed

@@ -110,7 +110,7 @@ def test_only_own_pages_after_signing_in(url, ok):
 def test_nginx_on_another_server(app, visitor, monkeypatch):
     """As uvicorn runs it with FORWARDED_ALLOW_IPS: only nginx is believed about the visitor's address."""
     monkeypatch.setenv("FORWARDED_ALLOW_IPS", "10.66.66.1")
-    config = uvicorn.Config(app, host="10.66.66.5", log_config=None)
+    config = uvicorn.Config(app, host="10.66.66.32", log_config=None)
     config.load()
 
     def guess(peer, ip, password="wrong"):
