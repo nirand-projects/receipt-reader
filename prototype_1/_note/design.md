@@ -240,7 +240,7 @@ no storage of its own for files in a normal My Drive.
 - The app needs its own tunnel: containers with the same token share the requests between them.
 - The app also refuses unknown host names and form posts coming from other websites.
 - Camera capture uses the phone's normal photo picker, so HTTPS is not required.
-- Later it runs on a Linux server behind nginx, as one supervisor program (`deploy/`). Google is then connected through an SSH tunnel.
+- Later it runs on a Linux server, as one supervisor program (`deploy/`), behind nginx on another server. The two talk over WireGuard: the app listens on its VPN address (`APP_HOST`) and believes only the nginx server about the visitor's address (`FORWARDED_ALLOW_IPS`). Google is then connected through an SSH tunnel.
 - Receipts show names, addresses, phone numbers and tax IDs, and the photos go to OpenRouter and the model's provider. Check their data policy.
 - The sample photos in `_data/` are already in the first commit ("Init"). There is no remote yet, so they are only on this PC. Remove them from the history before pushing anywhere, and add `_data/`, `.env` and the data folder to `.gitignore`.
 

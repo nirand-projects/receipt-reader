@@ -5,6 +5,7 @@ import os
 import re
 
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
@@ -104,6 +105,24 @@ def test_wrong(app, visitor, name, password):
                                     ("/\t/evil.example", False), ("", False), ("/x\n", False)])
 def test_only_own_pages_after_signing_in(url, ok):
     assert safe_next(url) == (url if ok else "/")
+
+
+def test_nginx_on_another_server(app, visitor, monkeypatch):
+    """As uvicorn runs it with FORWARDED_ALLOW_IPS: only nginx is believed about the visitor's address."""
+    monkeypatch.setenv("FORWARDED_ALLOW_IPS", "10.66.66.1")
+    config = uvicorn.Config(app, host="10.66.66.5", log_config=None)
+    config.load()
+
+    def guess(peer, ip, password="wrong"):
+        c = TestClient(config.loaded_app, base_url=PHONE, follow_redirects=False, client=(peer, 5))
+        return enter(c, password, headers={"x-forwarded-for": ip})
+    for _ in range(5):
+        guess("10.66.66.1", "1.1.1.1")
+    assert "Too many" in guess("10.66.66.1", "1.1.1.1", PASSWORD).text
+    assert guess("10.66.66.1", "2.2.2.2", PASSWORD).status_code == 303  # others are not locked out
+    for i in range(5):
+        guess("10.66.66.9", f"3.3.3.{i}")
+    assert "Too many" in guess("10.66.66.9", "4.4.4.4", PASSWORD).text  # another machine in the VPN cannot pretend
 
 
 def test_guessing_is_limited(app, visitor):

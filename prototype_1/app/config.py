@@ -24,6 +24,7 @@ def host_names(text: str) -> tuple[str, ...]:
 @dataclass
 class Settings:
     data_dir: Path
+    host: str = "127.0.0.1"  # the address to listen on; nginx or a tunnel stands in front, with HTTPS
     port: int = 8010
     secret_key: str = ""  # signs the cookie that carries one-time messages
     allowed_hosts: tuple[str, ...] = ()  # besides 127.0.0.1 and *.ts.net
@@ -45,6 +46,7 @@ class Settings:
         env = os.environ.get
         return cls(
             data_dir=Path(env("APP_DATA_DIR") or BASE_DIR / "data").resolve(),
+            host=(env("APP_HOST") or cls.host).strip(),
             port=int(env("APP_PORT") or 8010),
             allowed_hosts=host_names(env("APP_ALLOWED_HOSTS") or ""),
             ai_base_url=(env("APP_AI_BASE_URL") or cls.ai_base_url).rstrip("/"),

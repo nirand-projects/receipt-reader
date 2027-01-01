@@ -57,6 +57,13 @@ def test_user_text_is_escaped(client):
     assert "<script>x" not in client.get("/categories").text
 
 
+def test_host_setting(monkeypatch):
+    monkeypatch.delenv("APP_HOST", raising=False)
+    assert Settings.from_env().host == "127.0.0.1"
+    monkeypatch.setenv("APP_HOST", "10.66.66.5")
+    assert Settings.from_env().host == "10.66.66.5"
+
+
 @pytest.mark.parametrize("headers,status", [
     ({"host": "evil.example"}, 403),
     ({"host": "pc.tail1234.ts.net"}, 200),

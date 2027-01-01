@@ -17,7 +17,7 @@ def safe_next(url: str) -> str:
 
 def _address(request: Request) -> str:
     """The visitor's, also behind nginx or a tunnel: uvicorn takes it from X-Forwarded-For, but only when the
-    connection comes from this computer. Other headers must not be used: a visitor can send them."""
+    connection comes from this computer or from FORWARDED_ALLOW_IPS (nginx on another server). Other headers must not be used: a visitor can send them."""
     return request.client.host if request.client else ""
 
 

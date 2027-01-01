@@ -11,7 +11,8 @@ router = APIRouter()
 @router.get("/settings")
 def page(request: Request, db: DB):
     return render(request, "settings.html", tab="settings", google=request.app.state.google, on_pc=on_pc(request),
-                  port=request.app.state.settings.port, spreadsheet=svc.get(db, svc.SPREADSHEET),
+                  port=request.app.state.settings.port, host=request.app.state.settings.host,
+                  spreadsheet=svc.get(db, svc.SPREADSHEET),
                   job=svc.last_test(db), columns=sheets.COLUMNS, sheet_tab=sheets.TAB,
                   account=login.account(db), least=login.MIN_PASSWORD)
 

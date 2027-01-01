@@ -15,7 +15,7 @@
   {% if on_pc %}
   <form method="post" action="/google/connect"><button class="{{ '' if google.connected and spreadsheet else 'primary' }}">{{ "Choose another spreadsheet" if google.connected and spreadsheet else "Connect and choose spreadsheet" }}</button></form>
   {% else %}
-  <p class="muted">To connect or change the spreadsheet, open <b>http://127.0.0.1:{{ port }}/settings</b> on the PC where the app runs. If it runs on a server, first run <code>ssh -L {{ port }}:127.0.0.1:{{ port }} yourserver</code> on your PC.</p>
+  <p class="muted">To connect or change the spreadsheet, open <b>http://127.0.0.1:{{ port }}/settings</b> on the PC where the app runs. If it runs on a server, first run <code>ssh -L {{ port }}:{{ '127.0.0.1' if host == '0.0.0.0' else host }}:{{ port }} yourserver</code> on your PC.</p>
   {% endif %}
   {% if google.connected %}
   <form method="post" action="/google/disconnect"><button>Disconnect</button></form>

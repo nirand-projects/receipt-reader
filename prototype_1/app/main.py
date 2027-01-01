@@ -1,7 +1,7 @@
 """App factory. Run from prototype_1/:  uv run python -m app.main
 
-One process, with the job threads in it. It listens on 127.0.0.1 only; the phone gets
-in through nginx or a tunnel (README.md). `guard` stands before every page: it refuses unknown host
+One process, with the job threads in it. It listens on 127.0.0.1 only, unless APP_HOST says otherwise; the
+phone gets in through nginx or a tunnel (README.md). `guard` stands before every page: it refuses unknown host
 names (DNS rebinding) and posts sent by other websites, and lets in only signed-in browsers.
 """
 
@@ -25,7 +25,6 @@ from app.services.ai import Ai
 from app.services.google import Google
 from app.web import NotFound, redirect, render
 
-HOST = "127.0.0.1"  # never 0.0.0.0: nginx or a tunnel stands in front, with HTTPS
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 OPEN = ("/login",)  # besides /static/; everything else needs a signed-in browser
 
@@ -117,4 +116,4 @@ if __name__ == "__main__":
     import uvicorn
 
     s = Settings.from_env()
-    uvicorn.run(create_app(s), host=HOST, port=s.port, workers=1)
+    uvicorn.run(create_app(s), host=s.host, port=s.port, workers=1)
