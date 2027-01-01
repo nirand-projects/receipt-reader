@@ -12,7 +12,7 @@ for (const box of document.querySelectorAll(".upload")) {
   const busy = (on) => {
     bar.hidden = !on;
     box.classList.toggle("busy", on);
-    inputs.forEach((i) => { i.disabled = on; });
+    box.querySelectorAll("input, button").forEach((i) => { i.disabled = on; });
   };
   const failed = (text) => {
     busy(false);

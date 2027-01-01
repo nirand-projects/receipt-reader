@@ -82,7 +82,9 @@ dd { margin: 0; }
 .upload .button.primary { color: #fff; }
 .upload input { position: absolute; inset: 0; opacity: 0; min-height: 0; font-size: 0; cursor: pointer; }
 .upload .button:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
-.upload.busy .button { opacity: .45; }
+.upload form { flex: 1 1 100%; }
+.upload form button { width: 100%; }
+.upload.busy .button, .upload.busy button { opacity: .45; }
 .upload progress { width: 100%; accent-color: var(--accent); }
 .upload .status { width: 100%; margin: 0; }
 

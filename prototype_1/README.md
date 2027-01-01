@@ -23,6 +23,7 @@ Built so far:
 10. Expenses with only a payment slip: **Payment slip only** on the first page. Each slip is read at once and becomes one expense.
 11. Online orders (Shopee, Lazada and others): **Online order** on the first page, with all screenshots of one order.
     The vendor is the platform, the shop is in the note, and the order total counts.
+12. Cash without any document: **Enter by hand** on the first page. Its PDF is a page with the details.
 
 For a server: [`deploy/`](deploy) has the configs for supervisor and nginx. Open points: [`_note/todo.md`](_note/todo.md).
 

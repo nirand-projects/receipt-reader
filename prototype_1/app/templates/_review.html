@@ -2,23 +2,23 @@
 {% macro cats(name, current) %}<select name="{{ name }}" aria-label="Category"><option value="">Choose a category…</option>{% for c in categories if c.active or c.id == current %}<option value="{{ c.id }}" {% if c.id == current %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>{% endmacro %}
 {% macro choice(name, current, value, label) %}<label class="pick"><input type="radio" name="{{ name }}" value="{{ value }}" {% if current == value %}checked{% endif %}>{{ label }}</label>{% endmacro %}
 
-<details class="viewer" open>
+{% if r.documents %}<details class="viewer" open>
   <summary><b>Photo</b><small>Tap to zoom</small></summary>
   <div class="scroll">{% for p in r.documents if p.status == "ready" %}<img src="/pages/{{ p.id }}/page.jpg?v={{ p.rev }}" alt="Page {{ loop.index }}">{% endfor %}</div>
-</details>
+</details>{% endif %}
 
 <form id="review" method="post" action="/receipts/{{ r.id }}/edit" autocomplete="off"
       hx-post="/receipts/{{ r.id }}/edit" hx-trigger="change" hx-target="#summary" hx-swap="outerHTML" hx-sync="this:queue last">
   <button hidden></button>{# what the Enter key presses: just save #}
   <section class="card fields">
-    <label>{{ "Paid to" if r.slip_only else "Vendor" }}<input name="vendor" value="{{ r.vendor or '' }}" maxlength="200" list="vendors"></label>
+    <label>{{ "Vendor" if r.pages else "Paid to" }}<input name="vendor" value="{{ r.vendor or '' }}" maxlength="200" list="vendors"></label>
     <datalist id="vendors">{% for v in vendors %}<option value="{{ v.name }}">{% endfor %}</datalist>
     <div class="state">{% if r.vendor_id %}<span class="tag ok">Known vendor</span>{% elif maybe %}
       <button class="suggest" formaction="/receipts/{{ r.id }}/do/vendor" name="arg" value="{{ maybe.id }}">Is it {{ maybe.name }}? Tap to use it</button>
       {% elif r.vendor %}<span class="tag">New vendor</span>{% endif %}</div>
     <div class="two">
       <label>Date<input type="date" name="date" value="{{ r.date.isoformat() if r.date else '' }}">{% if r.date_printed %}<small>Printed: {{ r.date_printed }}</small>{% endif %}</label>
-      <label>Total<input name="total" value="{{ money(r.total) }}" inputmode="decimal" class="num"></label>
+      {% if r.documents %}<label>Total<input name="total" value="{{ money(r.total) }}" inputmode="decimal" class="num"></label>{% endif %}
     </div>
     <details class="fold"><summary><span>More: number, tax ID, note</span><span class="edit">Show</span></summary>
       <div class="fields">
@@ -54,6 +54,7 @@
   {% endfor %}
   <button formaction="/receipts/{{ r.id }}/do/add-line">+ Add item</button>
 
+  {% if r.documents or r.discount or r.vat %}
   <section class="card fields">
     <h2>Discount and VAT</h2>
     <label>Discount on the whole receipt<input name="discount" value="{{ money(r.discount) }}" inputmode="decimal" class="num"></label>
@@ -74,6 +75,7 @@
       <div class="for-vat-separate">{{ cats("vat_category", r.vat_category_id) }}</div>
     </fieldset>
   </section>
+  {% endif %}
 
   <section class="card">{% set oob = false %}{% include "_summary.html" %}</section>
 </form>

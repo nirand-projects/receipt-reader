@@ -167,8 +167,13 @@ chosen together are one order, and are read at once.
   asked whether it is an order. Paper receipts are never asked: with those instructions, Makro failed to add up in 2 of 6
   readings, without them in 0 of 5.
 
-**3. Cash, no document** (planned). *Enter by hand*: date (today), paid to, items, category, amount, note. Its PDF is a simple
-page made by the app, which says that there is no receipt. Until then "One PDF" has nothing to show for such an expense.
+**3. Cash, no document** (built). *Enter by hand* on the first page opens the review form with today's date and one empty item.
+
+- Needed: who was paid, date, and for each item name, amount and category. The total is the sum of the items.
+- The PDF is a page made by the app with these details, which says that there is no receipt. It comes with its own Thai font
+  (Sarabun, `app/fonts`), because a server may have none. It is not the form ใบรับรองแทนใบเสร็จรับเงิน, and has no place to sign.
+- A slip or a receipt can be added later. Warning before confirming: another expense with a document has the same name and
+  amount, at most 3 days apart.
 
 The sheet and the CSV have a column **Evidence**: `receipt`, `slip` or `none`. It is added to the right of the existing columns.
 Rows sent before stay empty there until they are sent again; they do not count as changed.

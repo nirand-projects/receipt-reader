@@ -6,11 +6,11 @@
   {% for e in errors or [] %}<p class="flash error">{{ e }}</p>{% endfor %}
   {% for m in check.missing %}<p class="flash error">{{ m }}</p>{% endfor %}
   {% for p in check.problems %}<p class="flash warn">{{ p }}</p>{% endfor %}
-  {% if not check.missing and not check.problems and not errors %}<p class="flash">Everything adds up.</p>{% endif %}
+  {% if not check.missing and not check.problems and not errors %}<p class="flash">{{ 'Everything adds up.' if r.documents else 'Ready to confirm.' }}</p>{% endif %}
   {% if check.problems and not check.missing %}
   <button class="primary wide" formaction="/receipts/{{ r.id }}/do/confirm" name="arg" value="anyway">Confirm anyway</button>
   {% else %}
-  <button class="primary wide" formaction="/receipts/{{ r.id }}/do/confirm" name="arg" value="" {% if check.missing %}disabled{% endif %}>Confirm receipt</button>
+  <button class="primary wide" formaction="/receipts/{{ r.id }}/do/confirm" name="arg" value="" {% if check.missing %}disabled{% endif %}>Confirm{{ ' receipt' if r.pages }}</button>
   {% endif %}
 </div>
 {% if oob %}{% for x in r.lines %}{% include "_line_state.html" %}{% endfor %}{% endif %}

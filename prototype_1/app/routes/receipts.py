@@ -95,6 +95,12 @@ def create_order(request: Request, db: DB, files: Files):
     return _upload(request, db, files, read_as=ONLINE)
 
 
+@router.post("/by-hand")
+def enter(db: DB):
+    """An expense without any document."""
+    return redirect(f"/receipts/{reading.enter(db).id}")
+
+
 @router.post("/slips")
 def create_slips(request: Request, db: DB, files: Files):
     """Expenses with only a payment slip, one per file."""

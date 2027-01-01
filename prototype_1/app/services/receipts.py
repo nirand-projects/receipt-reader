@@ -6,6 +6,8 @@ Files, in <data dir>/receipts/<receipt id>/:
   page/<page id>.jpg   the straightened page (rebuilt whenever corners or turn change)
   pdf/<key>.pdf        the receipt's PDF, see compiled.py
 
+A receipt may have no pages at all: an expense entered by hand.
+
 A proof of payment is a page of another kind. It is not cropped unless the user asks, may be a
 PDF, and can be added and changed after the receipt is confirmed.
 """
@@ -76,7 +78,7 @@ def _store(up: UploadFile, dest: Path, page: Page) -> None:
     page.sha256 = sha.hexdigest()
 
 
-def _next_number(db: Session) -> int:
+def next_number(db: Session) -> int:
     """Numbers are never reused, also not after a delete: they become the IDs in the Google Sheet."""
     row = db.get(Setting, COUNTER) or Setting(key=COUNTER, value={"last": 0})
     n = row.value["last"] + 1
@@ -106,7 +108,7 @@ def add_pages(db: Session, settings, jobs: JobRunner | None, files: list[UploadF
             pages.append(page)
             _store(up, original_path(settings, page), page)
         if is_new:
-            receipt = Receipt(id=rid, number=_next_number(db), read_as=read_as)
+            receipt = Receipt(id=rid, number=next_number(db), read_as=read_as)
             db.add(receipt)
         start = max((p.position for p in old), default=-1) + 1
         for i, page in enumerate(pages):

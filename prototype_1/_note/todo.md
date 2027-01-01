@@ -15,7 +15,7 @@ From feedback (see [design.md](design.md#expenses-without-a-normal-receipt)):
 - [x] **5. Expense with only a payment slip**: read amount, date, recipient and the note; the user completes item and category.
   New column "Evidence" in the sheet and the CSV.
 - [x] **6. Online orders** (Shopee, Lazada and others) from screenshots, with their own button
-- [ ] **7. Cash without any document**: enter everything by hand; a simple page in the PDF
+- [x] **7. Cash without any document**: enter everything by hand; a simple page in the PDF
 
 Deployment (replaces "start with Windows"):
 

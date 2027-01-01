@@ -1,5 +1,6 @@
 """Read a receipt with the AI and store the result."""
 
+import datetime as dt
 import hashlib
 import logging
 
@@ -10,7 +11,7 @@ from app.jobs import JobRunner, handler
 from app.models import AiCall, Category, Job, Line, Receipt
 from app.models.receipt import AI, CONFIRMED, DRAFT, ONLINE, PAPER, PROCESSING, READING, READY, REVIEW, SPREAD
 from app.pipeline import extract, photo
-from app.services import known, receipts
+from app.services import known, receipts, review
 
 log = logging.getLogger("app.reading")
 
@@ -139,6 +140,17 @@ def store(db: Session, r: Receipt, x: extract.Reading, key: str) -> None:
         r.tax_id = None
     known.recognise(db, r)
     r.status, r.read_error, r.read_pages = REVIEW, None, key
+
+
+def enter(db: Session) -> Receipt:
+    """An expense without any document: an empty form with today's date and one item."""
+    r = Receipt(number=receipts.next_number(db))
+    db.add(r)
+    db.flush()
+    store(db, r, extract.Reading(date=dt.date.today()), pages_key(r))
+    db.commit()
+    review.add_line(db, r)
+    return r
 
 
 def by_hand(db: Session, r: Receipt) -> None:

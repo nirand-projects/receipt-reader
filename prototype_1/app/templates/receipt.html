@@ -14,7 +14,7 @@
 <section class="card" id="pdf">
   <h2>PDF</h2>
   {% if no_pdf %}<p class="muted">{{ no_pdf }}</p>{% else %}
-  <p class="muted">{% if r.slip_only %}Only the payment slip, there is no receipt{% else %}The receipt{% if r.proofs %} and the proof of payment{% else %}; no proof of payment yet{% endif %}{% endif %}.<br><span class="file">{{ pdf_name }}</span></p>
+  <p class="muted">{% if r.slip_only %}Only the payment slip, there is no receipt{% elif not r.pages %}A page with the details above, because there is no receipt{% else %}The receipt{% if r.proofs %} and the proof of payment{% else %}; no proof of payment yet{% endif %}{% endif %}.<br><span class="file">{{ pdf_name }}</span></p>
   <a class="button primary wide" href="/receipts/{{ r.id }}/receipt.pdf?v={{ pdf_key }}" target="_blank">Open PDF</a>{% endif %}
 </section>
 {% include "_drive.html" %}
@@ -29,7 +29,7 @@
 </form>
 {% endif %}
 <section class="{{ 'card' if r.status == 'draft' }}">
-  <h2>{{ "Add the receipt, if there is one" if r.slip_only else "Add a page" }}</h2>
+  <h2>{{ "Add the receipt, if there is one" if not r.pages else "Add a page" }}</h2>
   {% set url = "/receipts/" ~ r.id ~ "/pages" %}{% set pdf = false %}{% include "_upload.html" %}
 </section>
 {% if r.pages and not busy %}

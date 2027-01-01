@@ -104,7 +104,13 @@ def _counted_twice(db: Session, r: Receipt) -> list[str]:
         near = select(Receipt).where(Receipt.total == r.total, Receipt.id != r.id,
                                      Receipt.date.between(r.date - SAME_PURCHASE, r.date + SAME_PURCHASE)).order_by(Receipt.number)
         for o in db.scalars(near):
-            if {r.evidence, o.evidence} != {"receipt", "slip"} or any(o.ref in x for x in out):
+            pair = {r.evidence, o.evidence}
+            if any(o.ref in x for x in out):
+                continue
+            if "none" in pair and len(pair) == 2 and known.norm(r.vendor) == known.norm(o.vendor):
+                out.append(f"{o.ref} ({o.vendor or 'no vendor'}, {o.date:%d %b %Y}) has the same amount and name. Is it the same purchase?")
+                continue
+            if pair != {"receipt", "slip"}:
                 continue
             what, do = (("a receipt", "add this slip there as proof of payment") if r.slip_only
                         else ("a payment slip", "add the photo of this receipt there"))
@@ -117,10 +123,10 @@ def check(db: Session, r: Receipt) -> Check:
     """Computed whenever it is shown, so it is always about the current values."""
     c = Check(lines={x.id: why for x in r.lines if (why := _line(x))}, items=sum(x.net or 0 for x in r.lines))
     if not r.vendor:
-        c.missing.append("Enter the vendor.")
+        c.missing.append("Enter the vendor." if r.pages else "Enter who was paid.")
     if r.date is None:
         c.missing.append("Enter the date.")
-    if r.total is None:
+    if r.total is None and r.evidence != "none":
         c.missing.append("Enter the total.")
     if not r.lines:
         c.missing.append("Add at least one item.")
@@ -255,6 +261,10 @@ def save(db: Session, r: Receipt, form) -> tuple[list[str], bool]:
         if cid != x.category_id:
             x.category_id, x.source = cid, USER
         x.takes_discount, x.takes_vat = k + "takes_discount" in form, k + "takes_vat" in form
+
+    if r.evidence == "none":  # no printed total to compare with: it follows from the items
+        r.total = (sum(x.net for x in r.lines) - (r.discount or 0) + ((r.vat or 0) if r.vat_mode == ADDED else 0)
+                   if r.lines and all(x.net is not None for x in r.lines) else None)
 
     reload = False
     if r.tax_id != before[1]:

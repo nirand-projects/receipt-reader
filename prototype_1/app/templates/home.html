@@ -41,12 +41,14 @@
     <label class="button">Receipt from gallery<input type="file" accept="image/*" multiple data-url="/receipts"></label>
     <label class="button">Online order<input type="file" accept="image/*" multiple data-url="/orders"></label>
     <label class="button">Payment slip only<input type="file" accept="image/*" multiple data-url="/slips"></label>
+    <form method="post" action="/by-hand" onsubmit="this.querySelector('button').disabled = true"><button>Enter by hand</button></form>
     <progress max="100" value="0" hidden></progress>
     <p class="status" role="status" hidden></p>
   </div>
   <p class="muted"><b>Receipt:</b> choose all pages of one receipt.<br>
     <b>Online order</b> (Shopee, Lazada …): all screenshots of one order, with the price details opened.<br>
-    <b>Payment slip only:</b> each slip is a separate expense.</p>
+    <b>Payment slip only:</b> each slip is a separate expense.<br>
+    <b>Enter by hand:</b> cash, with no document at all.</p>
 </section>
 {% if o.any %}
 <div class="filter" id="list">
@@ -65,9 +67,9 @@
     <span class="grow">
       <span class="item"><b>{{ r.vendor or r.ref }}</b>{% if r.total is not none %}<b class="num">{{ r.total | baht }}</b>{% endif %}</span>
       {% if r.vendor or r.date %}<small>{{ r.ref }}{% if r.date %} · {{ r.date.strftime("%d %b %Y") }}{% endif %}</small>{% endif %}
-      <small>Added {{ r.created_at | local }} · {% if r.slip_only %}payment slip only{% else %}{{ r.pages | length }} page{{ "" if r.pages | length == 1 else "s" }}{% endif %}</small>
+      <small>Added {{ r.created_at | local }} · {% if r.slip_only %}payment slip only{% elif not r.pages %}entered by hand{% else %}{{ r.pages | length }} page{{ "" if r.pages | length == 1 else "s" }}{% endif %}</small>
       {% if r.pages | selectattr("needs_check") | list %}<span class="tag warn">Check outline</span>{% endif %}
-      {% if r.status == "reading" %}<span class="tag">Reading…</span>{% elif r.read_error %}<span class="tag bad">Reading failed</span>{% elif r.status == "draft" %}<span class="tag">Not read yet</span>{% elif r.status == "review" %}<span class="tag warn">To review</span>{% else %}<span class="tag ok">Confirmed</span>{% set s = states.get(r.id) %}{% if s == ("sent", "sent") %} <span class="tag ok">Sent</span>{% elif s %}{% for state, name in [(s[0], "sheet"), (s[1], "Drive")] %}{% if state == "changed" %} <span class="tag warn">Changed since sent to {{ name }}</span>{% elif state == "failed" %} <span class="tag bad">Sending to {{ name }} failed</span>{% elif state == "sending" %} <span class="tag">Sending to {{ name }}…</span>{% elif state != "sent" %} <span class="tag">Not in {{ name }}</span>{% endif %}{% endfor %}{% endif %}{% if not r.proofs %} <span class="tag">No proof of payment</span>{% endif %}{% endif %}
+      {% if r.status == "reading" %}<span class="tag">Reading…</span>{% elif r.read_error %}<span class="tag bad">Reading failed</span>{% elif r.status == "draft" %}<span class="tag">Not read yet</span>{% elif r.status == "review" %}<span class="tag warn">To review</span>{% else %}<span class="tag ok">Confirmed</span>{% set s = states.get(r.id) %}{% if s == ("sent", "sent") %} <span class="tag ok">Sent</span>{% elif s %}{% for state, name in [(s[0], "sheet"), (s[1], "Drive")] %}{% if state == "changed" %} <span class="tag warn">Changed since sent to {{ name }}</span>{% elif state == "failed" %} <span class="tag bad">Sending to {{ name }} failed</span>{% elif state == "sending" %} <span class="tag">Sending to {{ name }}…</span>{% elif state != "sent" %} <span class="tag">Not in {{ name }}</span>{% endif %}{% endfor %}{% endif %}{% if not r.proofs %} <span class="tag">{{ "No proof of payment" if r.pages else "No document" }}</span>{% endif %}{% endif %}
     </span></a></li>
   {% else %}
   <li class="empty muted">{% if o.any %}Nothing found. <a href="/?period=all">Show all</a>{% else %}No receipts yet.{% endif %}</li>
