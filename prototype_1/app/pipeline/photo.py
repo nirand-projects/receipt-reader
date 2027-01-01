@@ -176,7 +176,15 @@ def _candidates(small: np.ndarray):
                "solid": cv2.contourArea(big) / area}
 
 
+def is_screenshot(img: np.ndarray) -> bool:
+    """A phone's screen: tall, with rows of one single colour from edge to edge, which no photo of paper has."""
+    h, w = img.shape[:2]
+    return h >= 1.6 * w and bool((cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).std(axis=1) < 1.5).mean() >= 0.04)
+
+
 def find_paper(img: np.ndarray) -> Outline:
+    if is_screenshot(img):
+        return Outline(FULL)
     small = shrink(img, DETECT_SIDE)
     h, w = small.shape[:2]
     cands = list(_candidates(small))

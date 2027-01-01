@@ -101,6 +101,15 @@ def test_samples(path):
         assert np.abs(np.array(o.corners) - EXPECTED[path.stem]).max() < 0.02
 
 
+def test_screenshot_is_not_cut():
+    """A white card on a grey page looks like paper on a desk."""
+    img = np.full((1800, 850, 3), 90, np.uint8)
+    cv2.rectangle(img, (60, 300), (790, 1500), (255, 255, 255), -1)
+    assert photo.find_paper(img).corners == photo.FULL and not photo.find_paper(img).problems
+    noisy = np.clip(img + np.random.default_rng(1).normal(0, 3, img.shape), 0, 255).astype(np.uint8)
+    assert photo.find_paper(noisy).corners != photo.FULL  # the same as a photo
+
+
 def test_paper_half_in_shadow():
     """Warm light on one half, a blue shadow on the other, on brown wood."""
     quad = [[400, 250], [1050, 270], [1020, 1650], [340, 1640]]

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.jobs import JobRunner, handler
 from app.models import AiCall, Category, Job, Line, Receipt
 from app.models.receipt import AI, CONFIRMED, DRAFT, PROCESSING, READING, READY, REVIEW, SPREAD
-from app.pipeline import extract
+from app.pipeline import extract, photo
 from app.services import known, receipts
 
 log = logging.getLogger("app.reading")
@@ -55,8 +55,11 @@ def run(db: Session, job: Job, ctx) -> None:
         images = [receipts.image_path(ctx.settings, p, "page").read_bytes() for p in r.documents]
         cat_ids = [c.id for c in cats]
         slip = r.slip_only
+        screenshot = not slip and any(photo.is_screenshot(photo.load(receipts.original_path(ctx.settings, p))) for p in r.pages)
         prompt = extract.build_prompt([(c.name, c.hint) for c in cats], known.examples(db, cat_ids), known.own_tax_ids(db),
-                                      extract.SLIP_PROMPT if slip else extract.PROMPT)
+                                      extract.SLIP_PROMPT if slip else extract.PROMPT, screenshot)
+
+        version = extract.SLIP_VERSION if slip else extract.ORDER_VERSION if screenshot else extract.PROMPT_VERSION
 
         def clean(parsed: dict) -> extract.Reading:
             return extract.clean_slip(parsed, cat_ids) if slip else extract.clean(parsed, cat_ids, n)
@@ -76,7 +79,7 @@ def run(db: Session, job: Job, ctx) -> None:
         if r is None:
             return  # deleted in the meantime
         for t in tries:
-            db.add(AiCall(receipt_id=r.id, model=s.ai_model, prompt_version=extract.SLIP_VERSION if slip else extract.PROMPT_VERSION,
+            db.add(AiCall(receipt_id=r.id, model=s.ai_model, prompt_version=version,
                           response_raw=t.raw, error=t.error, attempts=t.attempts, seconds=t.seconds,
                           tokens_in=t.usage.get("prompt_tokens"), tokens_out=t.usage.get("completion_tokens"),
                           cost=t.usage.get("cost")))
@@ -108,7 +111,7 @@ def store(db: Session, r: Receipt, x: extract.Reading, key: str) -> None:
         r.last_line += 1
         r.lines.append(Line(number=r.last_line, position=i, description_read=it.description, source=AI, **vars(it)))
     r.vendor_read, r.vendor_id = r.vendor, None
-    r.discount_mode, r.vat_apply = (SPREAD if len(x.items) == 1 else None), SPREAD
+    r.discount_mode, r.vat_apply = (SPREAD if len(x.items) == 1 or x.order_app else None), SPREAD
     r.discount_category_id = r.vat_category_id = None
     if r.tax_id in known.own_tax_ids(db):
         r.tax_id = None

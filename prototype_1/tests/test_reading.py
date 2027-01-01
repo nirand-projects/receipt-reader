@@ -1,4 +1,6 @@
+import cv2
 import httpx
+import numpy as np
 import pytest
 
 from app.models import AiCall, Category, Line, Page, Receipt
@@ -126,3 +128,26 @@ def test_job_threads_split_the_work(client, app, fake, url):
     client.post(url + "/read")
     jobs = app.state.jobs
     assert not jobs.run_one(slow=False) and jobs.run_one(slow=True)
+
+
+def screenshot() -> bytes:
+    img = np.full((1800, 850, 3), 230, np.uint8)
+    cv2.rectangle(img, (60, 300), (790, 1500), (255, 255, 255), -1)
+    return cv2.imencode(".png", img)[1].tobytes()
+
+
+def test_shopee_order(client, app, fake):
+    url = upload(client, screenshot()).json()["url"]
+    app.state.jobs.run_all()
+    html = read(client, app, fake, url, GOOD | {"vendor": "Sino_Family_Shop", "order_app": "Shopee", "vat": None, "discount": 0,
+                                               "total": 1000, "handwriting": ""})
+    (r,) = get(app, Receipt)
+    assert (r.vendor, r.note, r.discount, r.discount_mode) == ("Shopee", "ร้าน / Shop: Sino_Family_Shop", 1350, "spread")
+    assert "add up to" not in html and "Choose what the discount" not in html
+    assert "SHOPPING APP" in fake.asked[0]["messages"][0]["content"][0]["text"]
+
+
+def test_photos_are_not_asked_about_shopping_apps(client, app, fake, url):
+    read(client, app, fake, url, GOOD)
+    text = fake.asked[0]["messages"][0]["content"][0]["text"]
+    assert "SHOPPING APP" not in text and "order_app" not in text and "{" + "order" not in text

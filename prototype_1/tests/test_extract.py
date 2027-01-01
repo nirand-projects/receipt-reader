@@ -77,3 +77,20 @@ def test_not_the_json_asked_for(raw):
 def test_prompt_with_odd_category_names():
     p = extract.build_prompt([('a "b" {c}', "x\ny"), ("ครัว", "")])
     assert '- c1: "a \\"b\\" {c}" (x y)' in p and '- c2: "ครัว"' in p
+
+
+@pytest.mark.parametrize("items,total,kw,discount,nets", [
+    ([item(128)], 99, {}, 2900, [12800]),  # vouchers folded away
+    ([item(128)], 128, {}, 0, [12800]),
+    ([item(100), item(50)], 170, {"shipping": 40, "discount": 20}, 0, [10000, 5000, 2000]),  # shipping more than the vouchers
+    ([item(100), item(50)], 140, {"shipping": 40, "discount": 50}, 1000, [10000, 5000]),
+])
+def test_shopping_app(items, total, kw, discount, nets):
+    r = read(items, total, vendor="Sino_Family_Shop", order_app="shopee", tax_id="0107537000882", vat=7, **kw)
+    assert extract.adds_up(r) and r.discount == discount and [i.net for i in r.items] == nets
+    assert (r.vendor, r.note, r.tax_id, r.vat, r.vat_mode) == ("Shopee", "ร้าน / Shop: Sino_Family_Shop", None, None, "none")
+
+
+def test_shopping_app_with_an_item_missing():
+    assert not extract.adds_up(read([item(100)], 170, order_app="Shopee", shipping=40))
+    assert not extract.adds_up(read([item(100)], 170, order_app="Shopee"))

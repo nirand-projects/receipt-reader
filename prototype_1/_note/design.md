@@ -153,12 +153,14 @@ after an explicit "save anyway".
 - Warnings before confirming: the same slip or reference number was added before; a receipt and a slip-only expense with the
   same amount are at most 3 days apart. Two slips with the same amount are normal and give no warning.
 
-**2. Shopee orders** (planned), added like a receipt.
+**2. Shopee orders** (built), added like a receipt, as phone screenshots of the order details.
 
 - Vendor "Shopee", the shop's name in the note, so that there is one total and one folder, and items are remembered across shops.
 - Order date and order number. The order total counts, not the item prices: the difference is a discount (vouchers, coins,
   shipping together). Crossed-out prices are ignored.
-- Screenshots are not straightened. An item visible in two overlapping screenshots counts once.
+- A shipping fee that is larger than the vouchers becomes an item of its own. If the items do not explain the total, the app says so.
+- A phone screenshot is recognised by being tall, with rows of one single colour. It is not straightened, and only then the
+  AI is asked about shopping apps: with those instructions, Makro failed to add up in 2 of 6 readings, without them in 0 of 5. An item visible in two overlapping screenshots counts once.
 
 **3. Cash, no document** (planned). *Enter by hand*: date (today), paid to, items, category, amount, note. Its PDF is a simple
 page made by the app, which says that there is no receipt. Until then "One PDF" has nothing to show for such an expense.
