@@ -232,6 +232,61 @@ no storage of its own for files in a normal My Drive.
 - The Google Cloud project is of the type "Personal": only the owner signs in, no review. ("Testing" would expire after 7 days.)
 - The token stays in the data folder, never in git.
 
+### Setting up the Google personal app
+
+Done once, in a browser. It gives the client ID and client secret that the app needs.
+
+Before you start:
+
+- Use the Google account that owns the spreadsheet and the Drive. **Only the account that creates the personal app can ever
+  sign in to it**, not even another owner of the project. With several accounts in the browser, check the picture at the top right.
+- The type can't be changed later, in either direction. An existing project of the type External or Internal can't be used.
+
+**1. Create the project and the client**
+
+1. Open <https://console.cloud.google.com/auth/overview/personal>.
+2. Create a new project, or take the one it suggests (`personal-mode-app`).
+3. Application type: **Desktop app**. Leave the option for an AI-powered agent off.
+4. Accept the terms and press **Continue**.
+5. Copy the **client ID** and the **client secret** now, or press **Download JSON**. The full secret is never shown again.
+   Keep it out of git.
+
+**2. Enable three APIs**
+
+Open each link, check that the new project is selected at the top, and press **Enable**:
+
+- [Google Picker API](https://console.cloud.google.com/apis/library/picker.googleapis.com), to choose the spreadsheet
+- [Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com), to write the rows
+- [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com), to upload the PDFs
+
+**3. Put the values in `.env`** and restart the app:
+
+```
+APP_GOOGLE_CLIENT_ID=...
+APP_GOOGLE_CLIENT_SECRET=...
+```
+
+**4. Connect**
+
+1. Open <http://127.0.0.1:8010/settings> on the PC where the app runs. If it runs on the server, open the SSH tunnel first:
+   [deployment.md, step 9](deployment.md#9-connect-google).
+2. Press **Connect and choose spreadsheet**, sign in with the same Google account, and pick the file. It must be a Google
+   Sheet; an Excel file stored in Drive is not listed.
+3. Press **Write test row** twice. The second time it must say that the same row was updated.
+
+**If something goes wrong**
+
+| What you see | What to do |
+|---|---|
+| `client_user_mismatch` | Signed in with another Google account. Use the one that created the personal app |
+| "Google is not set up yet" | The ID or secret is missing in `.env`, or the app was not restarted |
+| An error that an API "has not been used" or "is disabled" | Enable it (part 2) in the right project, and wait a few minutes |
+| The client secret is lost | In the console, under Google Auth Platform > Clients, open the client and press **Add secret**. Put the new one in `.env`, restart, then disable and delete the old one |
+| "The Google sign-in has expired or was withdrawn" | Connect again (part 4) |
+
+Google's own pages: [personal mode](https://support.google.com/cloud/answer/15544987),
+[user types](https://support.google.com/cloud/answer/15549945), [clients and secrets](https://support.google.com/cloud/answer/15549257).
+
 ## Running it and privacy
 
 - The old app accepts connections only from its own PC. This one must be reachable from the phone, so it has a sign-in (see below).

@@ -219,7 +219,7 @@ Leave that window open. On the PC, open <http://127.0.0.1:8010/settings>, sign i
 spreadsheet**, and pick the file. Then press **Write test row**. Afterwards the SSH window can be closed; the tunnel is needed
 again only to connect or to change the spreadsheet.
 
-Setting up the Google project itself is described in [README.md](../README.md#connect-google-once-on-the-pc).
+Setting up the Google project itself is described in [design.md](design.md#setting-up-the-google-personal-app).
 
 ## Later
 
