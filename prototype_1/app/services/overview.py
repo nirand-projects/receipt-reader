@@ -99,7 +99,7 @@ class Overview:
     total: int = 0  # satang
     by_month: list[tuple[str, int]] = field(default_factory=list)
     open: int = 0  # not confirmed, so not counted
-    open_elsewhere: int = 0  # not confirmed, in other months or of other vendors
+    outside: list[Receipt] = field(default_factory=list)  # of the same vendor, in other months: the page says that they exist
 
 
 def amount(r: Receipt) -> int:
@@ -119,7 +119,7 @@ def load(db: Session, period: Period, vendor: str = "") -> Overview:
     done = sorted((r for r in chosen if r.status == CONFIRMED), key=lambda r: (r.date or date.min, r.number))
     names = {r.vendor for r in all_ if r.vendor} | ({vendor} if vendor else set())
     o = Overview(period, vendor, bool(all_), sorted(names, key=_thai), chosen, done, open=len(chosen) - len(done))
-    o.open_elsewhere = sum(r.status != CONFIRMED for r in all_) - o.open
+    o.outside = [r for r in all_ if not period.has(month_of(r)) and (not vendor or r.vendor == vendor)]
     sums = dict.fromkeys(period.months if len(period.months) <= 12 else [], 0)
     for r in done:
         sums[month_of(r)] = sums.get(month_of(r), 0) + amount(r)

@@ -77,7 +77,12 @@ def test_total_and_list(client, three):
     assert "1 receipt is not confirmed yet, and not counted" in html and "2 receipts</small>" in html
     html = page(OCT)
     assert big(html) == "1,007.50" and shown(html) == ["R-000001"] and "not counted" not in html
-    assert "1 more not confirmed, outside" in html
+    assert "2 more expenses dated outside Oct 2026, 1 of them not confirmed." in html
+    assert 'href="/?period=all#list"' in html and "dated outside" not in page(BOTH) + page("period=all")
+    html = page(OCT + "&vendor=Makro&q=makro")  # the same vendor and search, in other months
+    assert "1 more expense dated outside Oct 2026, 1 of them not confirmed." in html and "period=all&amp;vendor=Makro&amp;q=makro#list" in html
+    assert "dated outside" not in page(OCT + "&q=nothing")
+    assert "1 more expense dated outside" in page(OCT + "&status=unsent") and "1 more expense dated outside" in page(OCT + "&status=review")
     assert big(page(NOV + "&vendor=Makro")) == "0.00" and shown(page(NOV + "&vendor=Makro")) == ["R-000003"]
     assert big(page("period=all&vendor=Makro")) == "1,007.50"
     assert big(page(BOTH + "&q=lotus")) == "1,531.76"  # searching does not change the total

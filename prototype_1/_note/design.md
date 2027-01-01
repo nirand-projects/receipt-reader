@@ -347,6 +347,7 @@ Google's own pages: [personal mode](https://support.google.com/cloud/answer/1554
 
 - Period (months) and vendor decide the total and the export. Search, status and order only change the list.
 - Only confirmed receipts count, by receipt date, with the amounts that go into the sheet. The page says how many are not confirmed.
+- The first page opens with this month. The period goes by the date on the receipt, so something just added may belong to another month: a notice above the list says how many expenses are outside the period, with a link to all.
 - CSV: the rows and columns of the sheet, UTF-8 with a byte order mark so that Excel shows Thai. Document numbers are written as `="0012"`, or Excel would change them; texts starting with `=`, `+`, `-` or `@` get a `'` in front, or Excel would run them as formulas.
 - PDF: the PDFs of the receipts one after the other, by date, with a bookmark for each.
 

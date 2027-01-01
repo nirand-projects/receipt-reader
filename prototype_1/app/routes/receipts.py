@@ -41,15 +41,16 @@ Period = Annotated[overview.Period, Depends(_period)]
 @router.get("/")
 def home(request: Request, db: DB, period: Period, vendor: str = "", q: str = "", status: str = "", sort: str = ""):
     o = overview.load(db, period, vendor)
-    found = overview.narrow(o.chosen, q, status, sort)
+    found, outside = (overview.narrow(x, q, status, sort) for x in (o.chosen, o.outside))
     sheet = app_settings.get(db, app_settings.SPREADSHEET)
     states = {r.id: (sending.state(r, sending.SHEET, sheet), sending.state(r, sending.DRIVE))
-              for r in found if r.status == CONFIRMED}
+              for r in found + outside if r.status == CONFIRMED}
     if status == "unsent":
-        found = [r for r in found if states[r.id] != ("sent", "sent")]
+        found, outside = ([r for r in x if states[r.id] != ("sent", "sent")] for x in (found, outside))
     same = {"period": period.choice} | ({"from": period.start, "to": period.end} if period.choice == "custom" else {})
     busy = any(r.status == READING or any(p.status == PROCESSING for p in r.all_pages) for r in found)
-    return render(request, "home.html", tab="receipts", o=o, busy=busy, receipts=found, q=q, status=status, sort=sort,
+    everything = urlencode({"period": "all"} | {k: v for k, v in (("vendor", vendor), ("q", q), ("status", status), ("sort", sort)) if v})
+    return render(request, "home.html", tab="receipts", o=o, busy=busy, outside=outside, everything=everything, receipts=found, q=q, status=status, sort=sort,
                   periods=overview.PERIODS, statuses=overview.STATUSES, sorts=overview.SORTS, month_text=overview.month_text,
                   export=urlencode(same | {"vendor": vendor}), states=states if request.app.state.google.connected else {})
 

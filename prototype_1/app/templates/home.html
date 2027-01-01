@@ -56,7 +56,9 @@
   <select name="status" form="filter" aria-label="Status" onchange="this.form.action = '/#list'; this.form.submit()">{{ options(statuses, status) }}</select>
   <select name="sort" form="filter" aria-label="Order" onchange="this.form.action = '/#list'; this.form.submit()">{{ options(sorts, sort) }}</select>
 </div>
-{% if o.open_elsewhere and status in ("", "open") %}<a href="/?period=all&amp;status=open">{{ o.open_elsewhere }} more not confirmed, outside this selection</a>{% endif %}
+{# the period goes by the date on the receipt: something just added may belong to another month #}
+{% if outside %}{% set open = outside | rejectattr("status", "equalto", "confirmed") | list | length %}
+<p class="flash warn">{{ outside | length }} more expense{{ "" if outside | length == 1 else "s" }} dated outside {{ o.period.text }}{% if open %}, {{ open }} of them not confirmed{% endif %}. <a href="/?{{ everything }}#list">Show all</a></p>{% endif %}
 {% endif %}
 {# while something is being read, the list keeps itself up to date #}
 <ul class="list" id="receipts" {% if busy %}hx-get="/?{{ request.url.query }}" hx-trigger="load delay:3s" hx-select="#receipts" hx-swap="outerHTML"{% endif %}>
@@ -72,7 +74,7 @@
       {% if r.status == "reading" %}<span class="tag">Reading…</span>{% elif r.read_error %}<span class="tag bad">Reading failed</span>{% elif r.status == "draft" %}<span class="tag">Not read yet</span>{% elif r.status == "review" %}<span class="tag warn">To review</span>{% else %}<span class="tag ok">Confirmed</span>{% set s = states.get(r.id) %}{% if s == ("sent", "sent") %} <span class="tag ok">Sent</span>{% elif s %}{% for state, name in [(s[0], "sheet"), (s[1], "Drive")] %}{% if state == "changed" %} <span class="tag warn">Changed since sent to {{ name }}</span>{% elif state == "failed" %} <span class="tag bad">Sending to {{ name }} failed</span>{% elif state == "sending" %} <span class="tag">Sending to {{ name }}…</span>{% elif state != "sent" %} <span class="tag">Not in {{ name }}</span>{% endif %}{% endfor %}{% endif %}{% if not r.proofs %} <span class="tag">{{ "No proof of payment" if r.pages else "No document" }}</span>{% endif %}{% endif %}
     </span></a></li>
   {% else %}
-  <li class="empty muted">{% if o.any %}Nothing found. <a href="/?period=all">Show all</a>{% else %}No receipts yet.{% endif %}</li>
+  <li class="empty muted">{% if o.any %}Nothing found. {% if not outside %}<a href="/?period=all">Show all</a>{% endif %}{% else %}No receipts yet.{% endif %}</li>
   {% endfor %}
 </ul>
 {% endblock %}

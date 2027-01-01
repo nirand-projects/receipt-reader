@@ -14,4 +14,5 @@ _auto_por_tho/
 _data/
 _temp/
 prototype_1/data/
+prototype_1/data_*/
 .env
