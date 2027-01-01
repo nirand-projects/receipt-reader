@@ -12,7 +12,7 @@
         {% elif p.pdf_pages %}<span class="tag">PDF, {{ p.pdf_pages }} page{{ "" if p.pdf_pages == 1 else "s" }}</span>{% endif %}
       </div>
       {% if p.error %}<p>{{ p.error[0] | upper }}{{ p.error[1:] }}. Remove it and add it again.</p>{% endif %}
-      {% if p.id in twins %}<p class="muted">The same file is also in {{ twins[p.id] }}. That is fine if one payment covers both.</p>{% endif %}
+      {% if p.id in twins %}<p class="{{ 'flash warn' if r.slip_only else 'muted' }}">The same file is also in {{ twins[p.id] }}. {{ '' if r.slip_only else 'That is fine if one payment covers both.' }}</p>{% endif %}
       {% if p.status == "ready" %}<a href="/pages/{{ p.id }}/page.jpg?v={{ p.rev }}" target="_blank"><img class="page proof" src="/pages/{{ p.id }}/page.jpg?v={{ p.rev }}" alt="Proof of payment {{ loop.index }}"></a>{% endif %}
       <div class="tools">
         {% if p.status == "ready" and not p.pdf_pages %}

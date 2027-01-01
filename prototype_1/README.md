@@ -20,6 +20,7 @@ Built so far:
 8. Sign-in: one account, created on the command line. Nothing but the sign-in page opens without it.
 9. First page: total expense of a period (this month, 2 or 4 months, any range of months), per month and per vendor,
    and an export of the same selection as CSV for Excel or as one PDF. Only confirmed receipts count.
+10. Expenses with only a payment slip: **Choose payment slips** on the first page. Each slip is read at once and becomes one expense.
 
 For a server: [`deploy/`](deploy) has the configs for supervisor and nginx. Open points: [`_note/todo.md`](_note/todo.md).
 

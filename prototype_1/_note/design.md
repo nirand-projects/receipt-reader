@@ -141,6 +141,31 @@ the app remembers vendor names by tax ID (next section). Requests go only to pro
 Failed checks and low confidence are highlighted. A mismatch can be confirmed, but only
 after an explicit "save anyway".
 
+## Expenses without a normal receipt
+
+**1. Only a payment slip** (built). *Choose payment slips* on the first page; each picture is an expense of its own.
+
+- Slips are not cropped and are read at once, with their own instructions. Date, amount and reference come from the slip; the
+  vendor is the recipient (the shop in brackets for ถุงเงิน); the item is the note typed in the bank app, if there is one.
+- A slip never gives a tax ID: the biller ID contains a number that passes as one, and all ถุงเงิน shops would become one vendor.
+- A transfer fee goes in the note, not in the total.
+- Such an expense is a receipt that has proofs of payment but no pages. If the receipt turns up, add its photo there and read again.
+- Warnings before confirming: the same slip or reference number was added before; a receipt and a slip-only expense with the
+  same amount are at most 3 days apart. Two slips with the same amount are normal and give no warning.
+
+**2. Shopee orders** (planned), added like a receipt.
+
+- Vendor "Shopee", the shop's name in the note, so that there is one total and one folder, and items are remembered across shops.
+- Order date and order number. The order total counts, not the item prices: the difference is a discount (vouchers, coins,
+  shipping together). Crossed-out prices are ignored.
+- Screenshots are not straightened. An item visible in two overlapping screenshots counts once.
+
+**3. Cash, no document** (planned). *Enter by hand*: date (today), paid to, items, category, amount, note. Its PDF is a simple
+page made by the app, which says that there is no receipt. Until then "One PDF" has nothing to show for such an expense.
+
+The sheet and the CSV have a column **Evidence**: `receipt`, `slip` or `none`. It is added to the right of the existing columns.
+Rows sent before stay empty there until they are sent again; they do not count as changed.
+
 ## Discount and VAT
 
 Item discounts are already part of the item's net amount. For a **receipt discount** the app asks:
@@ -184,7 +209,7 @@ The app writes to **your existing spreadsheet**, in a tab called `transaction`, 
 (plus separate discount / VAT rows). If the tab is missing it is created; if it exists, rows are
 added below what is there. Other tabs are never touched. Columns, found by their heading in row 1:
 
-`Line ID | Receipt ID | Date | Vendor | Document no. | Description | Qty | Net amount | Category | Type | PDF link | Sent at`
+`Line ID | Receipt ID | Date | Vendor | Document no. | Description | Qty | Net amount | Category | Type | PDF link | Sent at | Evidence`
 
 Missing headings are added to the right of the existing ones, so your own columns stay where they are.
 
@@ -328,7 +353,7 @@ Steps 1-4 are usable without Google. Tests use a fake AI and a fake Google, so t
 ## Not in the MVP
 
 Multiple users and roles, offline use, a native app, several receipts in one photo, reports and
-charts, reading data from the proof of payment, other currencies, and learning categories from
+charts, other currencies, and learning categories from
 your past corrections (a good first addition afterwards).
 
 ## Decisions
@@ -347,3 +372,4 @@ Made 2026-12-31:
 10. The app never removes sheet rows. A removed item gets amount 0, and edits are carried over on resend.
 11. The app has a sign-in with one account and no roles (changed from "no login").
 12. Deployed on a Linux server with nginx and supervisor (changed from starting with Windows). Cloudflare is "DNS only" there, so it protects nothing.
+13. A payment slip alone is enough for an expense; several slips are several expenses. Shopee orders have the vendor "Shopee". See [Expenses without a normal receipt](#expenses-without-a-normal-receipt).

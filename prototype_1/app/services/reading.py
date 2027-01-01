@@ -14,12 +14,12 @@ from app.services import known, receipts
 
 log = logging.getLogger("app.reading")
 
-READ = "read_receipt"
+READ = receipts.READ
 
 
 def pages_key(r: Receipt) -> str:
     """Changes when a page is added, removed, moved, turned or straightened differently."""
-    return hashlib.sha256("|".join(f"{p.id}:{p.rev}" for p in r.pages).encode()).hexdigest()
+    return hashlib.sha256("|".join(f"{p.id}:{p.rev}" for p in r.documents).encode()).hexdigest()
 
 
 def cost(db: Session, r: Receipt) -> float:
@@ -33,11 +33,11 @@ def start(db: Session, settings, jobs: JobRunner, r: Receipt) -> None:
         raise receipts.ReceiptError("This receipt is confirmed. Press Edit before reading it again.")
     if not settings.ai_api_key:
         raise receipts.ReceiptError("No AI key yet: set APP_AI_API_KEY in .env and restart the app.")
-    if not r.pages:
+    if not r.documents:
         raise receipts.ReceiptError("Add a photo first.")
-    if any(p.status == PROCESSING for p in r.pages):
-        raise receipts.ReceiptError("The photos are still being straightened. Please try again in a moment.")
-    if any(p.status != READY for p in r.pages):
+    if any(p.status == PROCESSING for p in r.documents):
+        raise receipts.ReceiptError("The photos are still being prepared. Please try again in a moment.")
+    if any(p.status != READY for p in r.documents):
         raise receipts.ReceiptError("Remove the page that failed first.")
     r.status, r.read_error = READING, None
     db.commit()
@@ -51,19 +51,24 @@ def run(db: Session, job: Job, ctx) -> None:
         return
     try:
         cats = list(db.scalars(select(Category).where(Category.active).order_by(Category.position)))
-        key, n = pages_key(r), len(r.pages)
-        images = [receipts.image_path(ctx.settings, p, "page").read_bytes() for p in r.pages]
+        key, n = pages_key(r), len(r.documents)
+        images = [receipts.image_path(ctx.settings, p, "page").read_bytes() for p in r.documents]
         cat_ids = [c.id for c in cats]
-        prompt = extract.build_prompt([(c.name, c.hint) for c in cats], known.examples(db, cat_ids), known.own_tax_ids(db))
+        slip = r.slip_only
+        prompt = extract.build_prompt([(c.name, c.hint) for c in cats], known.examples(db, cat_ids), known.own_tax_ids(db),
+                                      extract.SLIP_PROMPT if slip else extract.PROMPT)
+
+        def clean(parsed: dict) -> extract.Reading:
+            return extract.clean_slip(parsed, cat_ids) if slip else extract.clean(parsed, cat_ids, n)
         db.commit()  # nothing stays open in the database during the call
         s = ctx.settings
         res = ctx.runner.ai.ask(prompt, images)
-        got = None if res.error else extract.clean(res.parsed, cat_ids, n)
+        got = None if res.error else clean(res.parsed)
         tries = [res]
         if got and not extract.adds_up(got) and s.ai_effort_retry != s.ai_effort:
             res = ctx.runner.ai.ask(prompt, images, s.ai_effort_retry)
             tries.append(res)
-            again = None if res.error else extract.clean(res.parsed, cat_ids, n)
+            again = None if res.error else clean(res.parsed)
             if again and (extract.adds_up(again) or len(again.items) > len(got.items)):
                 got = again
         db.expire_all()
@@ -71,7 +76,7 @@ def run(db: Session, job: Job, ctx) -> None:
         if r is None:
             return  # deleted in the meantime
         for t in tries:
-            db.add(AiCall(receipt_id=r.id, model=s.ai_model, prompt_version=extract.PROMPT_VERSION,
+            db.add(AiCall(receipt_id=r.id, model=s.ai_model, prompt_version=extract.SLIP_VERSION if slip else extract.PROMPT_VERSION,
                           response_raw=t.raw, error=t.error, attempts=t.attempts, seconds=t.seconds,
                           tokens_in=t.usage.get("prompt_tokens"), tokens_out=t.usage.get("completion_tokens"),
                           cost=t.usage.get("cost")))

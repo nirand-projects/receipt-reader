@@ -57,13 +57,27 @@ class Receipt(Base):
 
     @property
     def pages(self) -> list["Page"]:
-        """Of the receipt itself: what the AI reads."""
+        """Of the receipt itself."""
         return [p for p in self.all_pages if p.kind == RECEIPT]
 
     @property
     def proofs(self) -> list["Page"]:
         """Proof of payment."""
         return [p for p in self.all_pages if p.kind == PROOF]
+
+    @property
+    def slip_only(self) -> bool:
+        """An expense without a receipt, only a payment slip."""
+        return bool(self.proofs) and not self.pages
+
+    @property
+    def documents(self) -> list["Page"]:
+        """What the AI reads: the receipt, or without one the payment slip."""
+        return self.pages or self.proofs
+
+    @property
+    def evidence(self) -> str:
+        return "receipt" if self.pages else "slip" if self.proofs else "none"
 
     @property
     def ref(self) -> str:

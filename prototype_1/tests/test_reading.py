@@ -113,7 +113,7 @@ def test_deleted_while_reading(client, app, fake, url):
 
 def test_not_before_the_photos_are_ready(client, app, fake):
     u = upload(client, jpeg()).json()["url"]
-    assert "still being straightened" in client.post(u + "/read").text
+    assert "still being prepared" in client.post(u + "/read").text
 
 
 def test_needs_a_key(client, app, url):

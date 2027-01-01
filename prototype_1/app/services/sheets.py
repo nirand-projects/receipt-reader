@@ -22,7 +22,7 @@ API = "https://sheets.googleapis.com/v4/spreadsheets"
 TAB = "transaction"
 LINE_ID, RECEIPT_ID, NET = "Line ID", "Receipt ID", "Net amount"
 COLUMNS = [LINE_ID, RECEIPT_ID, "Date", "Vendor", "Document no.", "Description", "Qty", NET, "Category", "Type",
-           "PDF link", "Sent at"]
+           "PDF link", "Sent at", "Evidence"]
 
 
 class Link(str):

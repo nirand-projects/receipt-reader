@@ -40,10 +40,12 @@ def rows(r: Receipt) -> list[dict]:
     """The receipt's transactions as sheet rows, without the PDF link and the time of sending."""
     return [{"Line ID": t.ref, "Receipt ID": r.ref, "Date": r.date, "Vendor": r.vendor, "Document no.": r.doc_no,
              "Description": t.description, "Qty": t.qty, "Net amount": Decimal(t.amount) / 100,
-             "Category": t.category.name if t.category else None, "Type": t.kind} for t in review.transactions(r)]
+             "Category": t.category.name if t.category else None, "Type": t.kind, "Evidence": r.evidence} for t in review.transactions(r)]
 
 
 def key(values: list[dict]) -> str:
+    # "receipt" is left out: what was sent before there was this column must not count as changed
+    values = [{k: v for k, v in x.items() if (k, v) != ("Evidence", "receipt")} for x in values]
     return hashlib.sha256(json.dumps(values, default=str, ensure_ascii=False).encode()).hexdigest()
 
 

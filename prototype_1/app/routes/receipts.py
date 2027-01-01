@@ -48,7 +48,8 @@ def home(request: Request, db: DB, period: Period, vendor: str = "", q: str = ""
     if status == "unsent":
         found = [r for r in found if states[r.id] != ("sent", "sent")]
     same = {"period": period.choice} | ({"from": period.start, "to": period.end} if period.choice == "custom" else {})
-    return render(request, "home.html", tab="receipts", o=o, receipts=found, q=q, status=status, sort=sort,
+    busy = any(r.status == READING or any(p.status == PROCESSING for p in r.all_pages) for r in found)
+    return render(request, "home.html", tab="receipts", o=o, busy=busy, receipts=found, q=q, status=status, sort=sort,
                   periods=overview.PERIODS, statuses=overview.STATUSES, sorts=overview.SORTS, month_text=overview.month_text,
                   export=urlencode(same | {"vendor": vendor}), states=states if request.app.state.google.connected else {})
 
@@ -86,6 +87,17 @@ def _upload(request: Request, db, files, receipt=None, kind=RECEIPT):
 @router.post("/receipts")
 def create(request: Request, db: DB, files: Files):
     return _upload(request, db, files)
+
+
+@router.post("/slips")
+def create_slips(request: Request, db: DB, files: Files):
+    """Expenses with only a payment slip, one per file."""
+    st = request.app.state
+    try:
+        made = svc.add_slips(db, st.settings, st.jobs, files)
+    except svc.ReceiptError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return JSONResponse({"url": f"/receipts/{made[0].id}" if len(made) == 1 else "/?period=all&status=open"}, status_code=201)
 
 
 @router.post("/receipts/{receipt_id}/pages")

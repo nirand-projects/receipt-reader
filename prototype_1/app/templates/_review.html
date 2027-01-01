@@ -4,14 +4,14 @@
 
 <details class="viewer" open>
   <summary><b>Photo</b><small>Tap to zoom</small></summary>
-  <div class="scroll">{% for p in r.pages if p.status == "ready" %}<img src="/pages/{{ p.id }}/page.jpg?v={{ p.rev }}" alt="Page {{ loop.index }}">{% endfor %}</div>
+  <div class="scroll">{% for p in r.documents if p.status == "ready" %}<img src="/pages/{{ p.id }}/page.jpg?v={{ p.rev }}" alt="Page {{ loop.index }}">{% endfor %}</div>
 </details>
 
 <form id="review" method="post" action="/receipts/{{ r.id }}/edit" autocomplete="off"
       hx-post="/receipts/{{ r.id }}/edit" hx-trigger="change" hx-target="#summary" hx-swap="outerHTML" hx-sync="this:queue last">
   <button hidden></button>{# what the Enter key presses: just save #}
   <section class="card fields">
-    <label>Vendor<input name="vendor" value="{{ r.vendor or '' }}" maxlength="200" list="vendors"></label>
+    <label>{{ "Paid to" if r.slip_only else "Vendor" }}<input name="vendor" value="{{ r.vendor or '' }}" maxlength="200" list="vendors"></label>
     <datalist id="vendors">{% for v in vendors %}<option value="{{ v.name }}">{% endfor %}</datalist>
     <div class="state">{% if r.vendor_id %}<span class="tag ok">Known vendor</span>{% elif maybe %}
       <button class="suggest" formaction="/receipts/{{ r.id }}/do/vendor" name="arg" value="{{ maybe.id }}">Is it {{ maybe.name }}? Tap to use it</button>
@@ -22,7 +22,7 @@
     </div>
     <details class="fold"><summary><span>More: number, tax ID, note</span><span class="edit">Show</span></summary>
       <div class="fields">
-        <label>Document number<input name="doc_no" value="{{ r.doc_no or '' }}" maxlength="100"></label>
+        <label>{{ "Reference number" if r.slip_only else "Document number" }}<input name="doc_no" value="{{ r.doc_no or '' }}" maxlength="100"></label>
         <label>Vendor's tax ID<input name="tax_id" value="{{ r.tax_id or '' }}" inputmode="numeric" maxlength="20"></label>
         <label>Note<textarea name="note" rows="3">{{ r.note or "" }}</textarea></label>
       </div>

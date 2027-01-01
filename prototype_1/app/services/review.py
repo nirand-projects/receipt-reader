@@ -3,17 +3,18 @@
 import datetime as dt
 from dataclasses import dataclass, field
 
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.orm import Session
 
 from app.models import Category, DeletedReceipt, Line, Receipt, Vendor
 from app.models.receipt import ADDED, AI, CONFIRMED, INCLUDED, ITEMS, NONE, REVIEW, SEPARATE, SIMILAR, SPREAD, USER
 from app.pipeline import extract, taxid
 from app.pipeline.split import split
-from app.services import known
+from app.services import known, receipts
 from app.services.receipts import ReceiptError
 
 SURE = 80  # below this confidence a value is pointed out
+SAME_PURCHASE = dt.timedelta(days=3)  # between a receipt and its payment
 
 
 # ── transactions ───────────────────────────────────────────────────────
@@ -93,6 +94,25 @@ def _line(x: Line) -> list[str]:
     return why
 
 
+def _counted_twice(db: Session, r: Receipt) -> list[str]:
+    """The same purchase, once by its receipt and once by its payment slip."""
+    out = []
+    if r.slip_only:
+        twins = receipts.twins(db, r)
+        out += [f"The same payment slip is already in {t}." for t in dict.fromkeys(twins[p.id] for p in r.proofs if p.id in twins)]
+    if r.total and r.date:
+        near = select(Receipt).where(Receipt.total == r.total, Receipt.id != r.id,
+                                     Receipt.date.between(r.date - SAME_PURCHASE, r.date + SAME_PURCHASE)).order_by(Receipt.number)
+        for o in db.scalars(near):
+            if {r.evidence, o.evidence} != {"receipt", "slip"} or any(o.ref in x for x in out):
+                continue
+            what, do = (("a receipt", "add this slip there as proof of payment") if r.slip_only
+                        else ("a payment slip", "add the photo of this receipt there"))
+            out.append(f"{o.ref} ({o.vendor or 'no vendor'}, {o.date:%d %b %Y}) is {what} of the same amount. "
+                       f"If it is the same purchase, {do} and delete this one.")
+    return out
+
+
 def check(db: Session, r: Receipt) -> Check:
     """Computed whenever it is shown, so it is always about the current values."""
     c = Check(lines={x.id: why for x in r.lines if (why := _line(x))}, items=sum(x.net or 0 for x in r.lines))
@@ -140,13 +160,15 @@ def check(db: Session, r: Receipt) -> Check:
             c.problems.append("The date is in the future.")
         elif r.date < today - dt.timedelta(days=366):
             c.problems.append("The date is more than a year ago.")
-    if r.doc_no and (r.tax_id or r.vendor):
+    c.problems += _counted_twice(db, r)
+    if r.doc_no and (r.tax_id or r.vendor or r.slip_only):
         for model in (Receipt, DeletedReceipt):
-            same = model.tax_id == r.tax_id if r.tax_id else model.vendor == r.vendor
+            # a payment's reference is unique by itself, whatever name was read or typed
+            same = true() if r.slip_only else model.tax_id == r.tax_id if r.tax_id else model.vendor == r.vendor
             for o in db.scalars(select(model).where(model.doc_no == r.doc_no, model.number != r.number, same)):
                 gone = (" It was deleted here, but its rows are still in the Google Sheet." if model is DeletedReceipt and o.sent
                         else " It was confirmed and then deleted." if model is DeletedReceipt else "")
-                c.problems.append(f"{o.ref} has the same vendor and document number.{gone}")
+                c.problems.append(f"{o.ref} has the same {'reference' if r.slip_only else 'vendor and document'} number.{gone}")
     return c
 
 

@@ -10,6 +10,13 @@
   - One company, one account for now. No roles in this MVP. Created on the command line.
   - Replaces the earlier decision to have no login in the app (see [design.md](design.md#sign-in)).
 
+From feedback (see [design.md](design.md#expenses-without-a-normal-receipt)):
+
+- [x] **5. Expense with only a payment slip**: read amount, date, recipient and the note; the user completes item and category.
+  New column "Evidence" in the sheet and the CSV.
+- [ ] **6. Shopee orders** from screenshots
+- [ ] **7. Cash without any document**: enter everything by hand; a simple page in the PDF
+
 Deployment (replaces "start with Windows"):
 
 - [x] Configs for supervisor and nginx, and the steps in [deployment.md](deployment.md)

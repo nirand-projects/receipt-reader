@@ -38,6 +38,11 @@
   <p class="muted">For a receipt with several pages, choose them all, or add the others afterwards.</p>
   {% set url = "/receipts" %}{% include "_upload.html" %}
 </section>
+<section class="card">
+  <h2>No receipt, only a payment slip</h2>
+  <p class="muted">The app reads the amount, date and recipient. Each slip becomes one expense, so you can choose several.</p>
+  {% set url = "/slips" %}{% set single = "Choose payment slips" %}{% include "_upload.html" %}
+</section>
 {% if o.any %}
 <div class="filter" id="list">
   <input type="search" name="q" form="filter" value="{{ q }}" placeholder="Search vendor, item, number" aria-label="Search" onkeydown="if (event.key === 'Enter') this.form.action = '/#list'">
@@ -46,15 +51,16 @@
 </div>
 {% if o.open_elsewhere and status in ("", "open") %}<a href="/?period=all&amp;status=open">{{ o.open_elsewhere }} more not confirmed, outside this selection</a>{% endif %}
 {% endif %}
-<ul class="list">
+{# while something is being read, the list keeps itself up to date #}
+<ul class="list" id="receipts" {% if busy %}hx-get="/?{{ request.url.query }}" hx-trigger="load delay:3s" hx-select="#receipts" hx-swap="outerHTML"{% endif %}>
   {% for r in receipts %}
-  {% set first = r.pages[0] if r.pages else None %}
+  {% set first = r.documents[0] if r.documents else None %}
   <li><a class="card row receipt" href="/receipts/{{ r.id }}">
     <span class="thumb">{% if first and first.status == "ready" %}<img src="/pages/{{ first.id }}/page.jpg?v={{ first.rev }}" alt="" loading="lazy">{% endif %}</span>
     <span class="grow">
       <span class="item"><b>{{ r.vendor or r.ref }}</b>{% if r.total is not none %}<b class="num">{{ r.total | baht }}</b>{% endif %}</span>
       {% if r.vendor or r.date %}<small>{{ r.ref }}{% if r.date %} · {{ r.date.strftime("%d %b %Y") }}{% endif %}</small>{% endif %}
-      <small>Added {{ r.created_at | local }} · {{ r.pages | length }} page{{ "" if r.pages | length == 1 else "s" }}</small>
+      <small>Added {{ r.created_at | local }} · {% if r.slip_only %}payment slip only{% else %}{{ r.pages | length }} page{{ "" if r.pages | length == 1 else "s" }}{% endif %}</small>
       {% if r.pages | selectattr("needs_check") | list %}<span class="tag warn">Check outline</span>{% endif %}
       {% if r.status == "reading" %}<span class="tag">Reading…</span>{% elif r.read_error %}<span class="tag bad">Reading failed</span>{% elif r.status == "draft" %}<span class="tag">Not read yet</span>{% elif r.status == "review" %}<span class="tag warn">To review</span>{% else %}<span class="tag ok">Confirmed</span>{% set s = states.get(r.id) %}{% if s == ("sent", "sent") %} <span class="tag ok">Sent</span>{% elif s %}{% for state, name in [(s[0], "sheet"), (s[1], "Drive")] %}{% if state == "changed" %} <span class="tag warn">Changed since sent to {{ name }}</span>{% elif state == "failed" %} <span class="tag bad">Sending to {{ name }} failed</span>{% elif state == "sending" %} <span class="tag">Sending to {{ name }}…</span>{% elif state != "sent" %} <span class="tag">Not in {{ name }}</span>{% endif %}{% endfor %}{% endif %}{% if not r.proofs %} <span class="tag">No proof of payment</span>{% endif %}{% endif %}
     </span></a></li>

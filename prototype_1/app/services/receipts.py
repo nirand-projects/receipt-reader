@@ -22,12 +22,13 @@ from sqlalchemy.orm import Session, selectinload
 from app.jobs import JobRunner, handler
 from app.models import DeletedReceipt, Job, Page, Receipt, Setting
 from app.models.base import new_id
-from app.models.receipt import CONFIRMED, FAILED, PROCESSING, PROOF, READING, READY, RECEIPT
+from app.models.receipt import CONFIRMED, DRAFT, FAILED, PROCESSING, PROOF, READING, READY, RECEIPT
 from app.pipeline import pdf, photo
 
 log = logging.getLogger("app.receipts")
 
 PREPARE = "prepare_page"
+READ = "read_receipt"  # the job is in reading.py
 COUNTER = "receipt_counter"
 MAX_FILE = 40 * 1024 * 1024
 MAX_PAGES = 20
@@ -84,9 +85,10 @@ def _next_number(db: Session) -> int:
     return n
 
 
-def add_pages(db: Session, settings, jobs: JobRunner, files: list[UploadFile], receipt: Receipt | None = None,
+def add_pages(db: Session, settings, jobs: JobRunner | None, files: list[UploadFile], receipt: Receipt | None = None,
               kind: str = RECEIPT) -> Receipt:
-    """Add photos to a receipt (None = a new one). All files are taken, or none."""
+    """Add photos to a receipt (None = a new one). All files are taken, or none.
+    jobs None: the caller starts the jobs."""
     files = [f for f in files if f.filename]
     if not files:
         raise ReceiptError("No photo was received.")
@@ -118,9 +120,38 @@ def add_pages(db: Session, settings, jobs: JobRunner, files: list[UploadFile], r
         if is_new:
             shutil.rmtree(folder(settings, rid), ignore_errors=True)
         raise
-    for page in pages:
+    for page in pages if jobs else []:
         jobs.enqueue(db, PREPARE, page.id)
     return receipt
+
+
+def add_slips(db: Session, settings, jobs: JobRunner, files: list[UploadFile]) -> list[Receipt]:
+    """Expenses without a receipt: every payment slip is one of its own. All files are taken, or none."""
+    files = [f for f in files if f.filename]
+    if not files:
+        raise ReceiptError("No photo was received.")
+    if len(files) > MAX_PAGES:
+        raise ReceiptError(f"At most {MAX_PAGES} payment slips at a time.")
+    made: list[Receipt] = []
+    try:
+        for f in files:
+            made.append(add_pages(db, settings, None, [f], kind=PROOF))
+    except Exception:
+        for r in made:
+            remove(db, settings, r)
+        raise
+    for r in made:
+        jobs.enqueue(db, PREPARE, r.proofs[0].id)
+    return made
+
+
+def _read_slip(page: Page, settings) -> bool:
+    """A new payment slip is read at once: there is no outline to check first."""
+    r = page.receipt
+    if r.status != DRAFT or not r.slip_only or not settings.ai_api_key or any(p.status != READY for p in r.proofs):
+        return False
+    r.status, r.read_error = READING, None
+    return True
 
 
 def refs_of_deleted(db: Session, sha256: str) -> str | None:
@@ -157,6 +188,13 @@ def _build(settings, page: Page, img=None) -> None:
     page.rev += 1
 
 
+def _prepared(db: Session, page: Page, ctx) -> None:
+    page.status, page.error = READY, None
+    if _read_slip(page, ctx.settings):
+        ctx.runner.enqueue(db, READ, page.receipt_id)
+    db.commit()
+
+
 @handler(PREPARE)
 def prepare(db: Session, job: Job, ctx) -> None:
     page = db.get(Page, job.target)
@@ -167,8 +205,7 @@ def prepare(db: Session, job: Job, ctx) -> None:
         if page.pdf_pages:
             photo.write_jpeg(image_path(ctx.settings, page, "page"), pdf.preview(original))
             page.rev += 1
-            page.status, page.error = READY, None
-            db.commit()
+            _prepared(db, page, ctx)
             return
         img = photo.load(original)
         found = photo.find_paper(img)
@@ -177,8 +214,7 @@ def prepare(db: Session, job: Job, ctx) -> None:
             page.corners = photo.FULL  # the detected outline is one tap away in the corner editor
         photo.write_jpeg(image_path(ctx.settings, page, "photo"), photo.shrink(img, PHOTO_SIDE), 80)
         _build(ctx.settings, page, img)
-        page.status, page.error = READY, None
-        db.commit()
+        _prepared(db, page, ctx)
     except Exception as e:
         db.rollback()
         page = db.scalar(select(Page).where(Page.id == job.target))
@@ -265,7 +301,7 @@ def remove(db: Session, settings, receipt: Receipt) -> None:
     path = folder(settings, receipt.id)
     if receipt.status == CONFIRMED or any(e.remote_id for e in receipt.exports):
         db.add(DeletedReceipt(number=receipt.number, vendor=receipt.vendor, tax_id=receipt.tax_id, doc_no=receipt.doc_no,
-                              hashes=[p.sha256 for p in receipt.pages],
+                              hashes=[p.sha256 for p in receipt.documents],
                               sent=any(e.remote_id for e in receipt.exports if e.target == "sheet")))
     db.delete(receipt)
     db.commit()

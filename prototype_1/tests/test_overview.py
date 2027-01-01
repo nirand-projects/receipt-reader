@@ -65,7 +65,7 @@ def big(html):
 
 
 def shown(html):
-    listed = html.split('<ul class="list">')[1]
+    listed = html.split('<ul class="list"')[1]
     return sorted((x for x in ("R-000001", "R-000002", "R-000003") if x in listed), key=listed.index)
 
 

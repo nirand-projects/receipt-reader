@@ -8,28 +8,28 @@
 {% elif r.status == "review" %}{% include "_review.html" %}
 {% elif r.status == "confirmed" %}{% include "_result.html" %}
 {% endif %}
-{% if r.status in ("review", "confirmed") %}{% include "_proofs.html" %}{% endif %}
+{% if r.status in ("review", "confirmed") or r.slip_only %}{% include "_proofs.html" %}{% endif %}
 {% if r.status == "confirmed" %}
 {% include "_sheet.html" %}
 <section class="card" id="pdf">
   <h2>PDF</h2>
   {% if no_pdf %}<p class="muted">{{ no_pdf }}</p>{% else %}
-  <p class="muted">The receipt{% if r.proofs %} and the proof of payment{% else %}; no proof of payment yet{% endif %}.<br><span class="file">{{ pdf_name }}</span></p>
+  <p class="muted">{% if r.slip_only %}Only the payment slip, there is no receipt{% else %}The receipt{% if r.proofs %} and the proof of payment{% else %}; no proof of payment yet{% endif %}{% endif %}.<br><span class="file">{{ pdf_name }}</span></p>
   <a class="button primary wide" href="/receipts/{{ r.id }}/receipt.pdf?v={{ pdf_key }}" target="_blank">Open PDF</a>{% endif %}
 </section>
 {% include "_drive.html" %}
 {% endif %}
 
-{% if r.status in ("draft", "reading") %}{% include "_pages.html" %}
+{% if r.status in ("draft", "reading") %}{% if not r.slip_only %}{% include "_pages.html" %}{% endif %}
 {% else %}<details class="card fold" id="all-pages" {% if busy %}open{% endif %}><summary><b>Pages ({{ r.pages | length }})</b><span class="edit">Show</span></summary>{% include "_pages.html" %}{% endif %}
 {% if r.status in ("draft", "review") %}
-{% if r.pages %}
+{% if r.documents %}
 <form method="post" action="/receipts/{{ r.id }}/read"{% if r.read_pages %} onsubmit="return confirm('Read again? This replaces everything below the photo, also your own changes.{{ ' In the Google Sheet, the rows sent before will be set to 0 and new ones added.' if sent and sent.remote_id }}')"{% endif %}>
-  <button class="{{ 'primary' if r.status == 'draft' }}">{{ "Read again" if r.read_pages else "Read receipt" }}</button>
+  <button class="{{ 'primary' if r.status == 'draft' }}">{{ "Read again" if r.read_pages else ("Read payment slip" if r.slip_only else "Read receipt") }}</button>
 </form>
 {% endif %}
 <section class="{{ 'card' if r.status == 'draft' }}">
-  <h2>Add a page</h2>
+  <h2>{{ "Add the receipt, if there is one" if r.slip_only else "Add a page" }}</h2>
   {% set url = "/receipts/" ~ r.id ~ "/pages" %}{% set pdf = false %}{% include "_upload.html" %}
 </section>
 {% if r.status == "draft" %}<form method="post" action="/receipts/{{ r.id }}/by-hand"><button>Enter it by hand instead</button></form>{% endif %}
